@@ -12,3 +12,4 @@
 2026-12-29 release: ListKit is online
 2026-12-29 fix: the landing page says parent instead of father
 2026-12-29 feat: the All list on the overview, one Parent role instead of Father and Viewer, and permissions the organizer grants or takes back
+2026-12-29 fix: the table’s Material header stays under the top bar when scrolling

@@ -106,7 +106,7 @@ export function FamilyTable({ lang, label, term, children, people, materials, it
         </div>
         <ExportMenu file={`Full table, ${term}`} sheets={sheets} picture={picture} copy={copy} />
       </div>
-      <div className="overflow-hidden rounded-lg border [&>div]:max-h-[75dvh] [&>div]:overflow-auto">
+      <div className="isolate overflow-hidden rounded-lg border [&>div]:max-h-[75dvh] [&>div]:overflow-auto">
         <Table className="text-base">
           <TableHeader>
             <TableRow className="hover:bg-transparent [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:h-12 [&>th]:bg-foreground [&>th]:text-background">
