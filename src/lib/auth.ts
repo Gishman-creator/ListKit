@@ -3,8 +3,15 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto"
 import { one, run } from "./db"
 import type { PersonRole } from "./types"
 
-/** Where ListKit runs, for links and Google. Never taken from the request, so it can't be faked. */
-export const appUrl = () => (process.env.APP_URL || "http://localhost:3100").trim().replace(/\/+$/, "")
+/**
+ * Where ListKit runs, for links and Google. Never taken from the request, so it can't be faked.
+ * On Vercel, an APP_URL that is missing or still says localhost gives way to the project's own address.
+ */
+export const appUrl = () => {
+  const set = (process.env.APP_URL ?? "").trim().replace(/\/+$/, ""), online = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  if (online && (!set || /^https?:\/\/(localhost|127\.)/.test(set))) return `https://${online}`
+  return set || "http://localhost:3100"
+}
 export const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 export const newToken = () => randomBytes(32).toString("base64url")
 
