@@ -1,0 +1,490 @@
+[
+ {
+  "id": "m01",
+  "rw": "Amafaranga y'ishuri",
+  "en": "School fees",
+  "alias": "Minerval",
+  "category": "fees",
+  "price": 0
+ },
+ {
+  "id": "m02",
+  "rw": "Bisi y'ishuri",
+  "en": "School bus",
+  "alias": "Bus",
+  "category": "fees",
+  "price": 30000
+ },
+ {
+  "id": "m03",
+  "rw": "Isaha",
+  "en": "Watch",
+  "alias": "Isaha",
+  "category": "clothes",
+  "price": 3500
+ },
+ {
+  "id": "m04",
+  "rw": "Ikabutura y'ishuri",
+  "en": "School shorts",
+  "alias": "Ikabutura y'ishuri",
+  "category": "clothes",
+  "price": 0
+ },
+ {
+  "id": "m05",
+  "rw": "Umuti w'amenyo",
+  "en": "Toothpaste",
+  "alias": "Colgatte Colgate",
+  "category": "hygiene",
+  "price": 2500
+ },
+ {
+  "id": "m06",
+  "rw": "Urwembe",
+  "en": "Razor",
+  "alias": "Gillette",
+  "category": "hygiene",
+  "price": 0
+ },
+ {
+  "id": "m07",
+  "rw": "Uburoso bw'amenyo",
+  "en": "Toothbrush",
+  "alias": "Uburoso bw' amenyo",
+  "category": "hygiene",
+  "price": 300
+ },
+ {
+  "id": "m08",
+  "rw": "Akuma gaca inzara",
+  "en": "Nail clipper",
+  "alias": "Coupe ongle nail cutter",
+  "category": "hygiene",
+  "price": 0
+ },
+ {
+  "id": "m09",
+  "rw": "Agasokozo",
+  "en": "Comb",
+  "alias": "Agasokozo",
+  "category": "hygiene",
+  "price": 500
+ },
+ {
+  "id": "m10",
+  "rw": "Amakaramu y'amabara",
+  "en": "Coloured pencils",
+  "alias": "Crayons de couleurs",
+  "category": "writing",
+  "price": 0
+ },
+ {
+  "id": "m11",
+  "rw": "Ikaramu y'igiti",
+  "en": "Pencil",
+  "alias": "Crayon",
+  "category": "writing",
+  "price": 1000
+ },
+ {
+  "id": "m12",
+  "rw": "Gome",
+  "en": "Eraser",
+  "alias": "Gomme rubber",
+  "category": "writing",
+  "price": 200
+ },
+ {
+  "id": "m13",
+  "rw": "Irati",
+  "en": "Ruler",
+  "alias": "Latte",
+  "category": "writing",
+  "price": 500
+ },
+ {
+  "id": "m14",
+  "rw": "Akuma gasongora ikaramu",
+  "en": "Pencil sharpener",
+  "alias": "Taille Crayon",
+  "category": "writing",
+  "price": 200
+ },
+ {
+  "id": "m15",
+  "rw": "Farude",
+  "en": "Folder",
+  "alias": "Falde farde",
+  "category": "writing",
+  "price": 200
+ },
+ {
+  "id": "m16",
+  "rw": "Ibifuniko by'amakayi",
+  "en": "Book covers",
+  "alias": "Ibifuniko",
+  "category": "books",
+  "price": 12000
+ },
+ {
+  "id": "m17",
+  "rw": "Etiketi",
+  "en": "Labels",
+  "alias": "Etiquete",
+  "category": "books",
+  "price": 6000
+ },
+ {
+  "id": "m18",
+  "rw": "Amakaramu",
+  "en": "Pens",
+  "alias": "Amakaramu",
+  "category": "writing",
+  "price": 8000
+ },
+ {
+  "id": "m19",
+  "rw": "Rejisitiri",
+  "en": "Register book",
+  "alias": "Register",
+  "category": "books",
+  "price": 4000
+ },
+ {
+  "id": "m20",
+  "rw": "Ikayi ya karo, paji 200",
+  "en": "Notebook, squared, 200 pages",
+  "alias": "Amakayi 200p squared",
+  "category": "books",
+  "price": 650
+ },
+ {
+  "id": "m21",
+  "rw": "Ikayi y'imirongo, paji 200",
+  "en": "Notebook, lined, 200 pages",
+  "alias": "Amakayi 200p lines",
+  "category": "books",
+  "price": 650
+ },
+ {
+  "id": "m22",
+  "rw": "Ikayi ya karo, paji 120",
+  "en": "Notebook, squared, 120 pages",
+  "alias": "Amakayi 120p squared",
+  "category": "books",
+  "price": 550
+ },
+ {
+  "id": "m23",
+  "rw": "Ikayi y'imirongo, paji 120",
+  "en": "Notebook, lined, 120 pages",
+  "alias": "Amakayi 120p lines",
+  "category": "books",
+  "price": 550
+ },
+ {
+  "id": "m24",
+  "rw": "Ikayi ya karo, paji 96",
+  "en": "Notebook, squared, 96 pages",
+  "alias": "Amakayi 96p squared",
+  "category": "books",
+  "price": 500
+ },
+ {
+  "id": "m25",
+  "rw": "Ikayi y'imirongo, paji 96",
+  "en": "Notebook, lined, 96 pages",
+  "alias": "Amakayi 96p lines",
+  "category": "books",
+  "price": 500
+ },
+ {
+  "id": "m26",
+  "rw": "Ikayi yo gushushanya",
+  "en": "Drawing book",
+  "alias": "Design",
+  "category": "books",
+  "price": 500
+ },
+ {
+  "id": "m27",
+  "rw": "Inkweto",
+  "en": "Shoes",
+  "alias": "Inkweto",
+  "category": "clothes",
+  "price": 25000
+ },
+ {
+  "id": "m28",
+  "rw": "Isabune yo koga",
+  "en": "Bath soap",
+  "alias": "Amasabune kogana",
+  "category": "hygiene",
+  "price": 625
+ },
+ {
+  "id": "m29",
+  "rw": "Isabune yo kumesa",
+  "en": "Laundry soap",
+  "alias": "Amasabune kumesa",
+  "category": "hygiene",
+  "price": 17000
+ },
+ {
+  "id": "m30",
+  "rw": "Amavuta yo kwisiga",
+  "en": "Body lotion",
+  "alias": "Amavuta yo Kwisiga",
+  "category": "hygiene",
+  "price": 3000
+ },
+ {
+  "id": "m31",
+  "rw": "Amasogisi",
+  "en": "Socks",
+  "alias": "Amasogisi",
+  "category": "clothes",
+  "price": 1000
+ },
+ {
+  "id": "m32",
+  "rw": "Boxa",
+  "en": "Boxers",
+  "alias": "Boxa",
+  "category": "clothes",
+  "price": 1500
+ },
+ {
+  "id": "m33",
+  "rw": "Amasengeri",
+  "en": "Vests",
+  "alias": "Amasengeri",
+  "category": "clothes",
+  "price": 0
+ },
+ {
+  "id": "m34",
+  "rw": "Umukasi",
+  "en": "Scissors",
+  "alias": "Umukasi",
+  "category": "writing",
+  "price": 500
+ },
+ {
+  "id": "m35",
+  "rw": "Kole",
+  "en": "Glue",
+  "alias": "Glue",
+  "category": "writing",
+  "price": 1000
+ },
+ {
+  "id": "m36",
+  "rw": "Bwate y'imibare",
+  "en": "Maths set",
+  "alias": "Boite",
+  "category": "writing",
+  "price": 1000
+ },
+ {
+  "id": "m37",
+  "rw": "Udupamba two mu matwi",
+  "en": "Cotton buds",
+  "alias": "Tige cotton",
+  "category": "hygiene",
+  "price": 0
+ },
+ {
+  "id": "m38",
+  "rw": "Kudodesha imyenda",
+  "en": "Tailoring",
+  "alias": "Kudodesha Imyenda",
+  "category": "other",
+  "price": 5000
+ },
+ {
+  "id": "m39",
+  "rw": "Kwiyogoshesha",
+  "en": "Haircut",
+  "alias": "Kwiyogoshesha",
+  "category": "other",
+  "price": 1500
+ },
+ {
+  "id": "m40",
+  "rw": "Amafaranga yo kwitwaza",
+  "en": "Pocket money",
+  "alias": "Argent de Poche",
+  "category": "fees",
+  "price": 5000
+ },
+ {
+  "id": "m41",
+  "rw": "Ishati",
+  "en": "Shirt",
+  "alias": "Shirt",
+  "category": "clothes",
+  "price": 0
+ },
+ {
+  "id": "m42",
+  "rw": "Tishati",
+  "en": "T-shirt",
+  "alias": "T-shirt",
+  "category": "clothes",
+  "price": 12000
+ },
+ {
+  "id": "m43",
+  "rw": "Ikayi isanzwe",
+  "en": "Notebook, plain",
+  "alias": "Amakayi",
+  "category": "books",
+  "price": 650
+ },
+ {
+  "id": "m44",
+  "rw": "Ijaketi",
+  "en": "Jacket",
+  "alias": "Jacket",
+  "category": "clothes",
+  "price": 15000
+ },
+ {
+  "id": "m45",
+  "rw": "Umupira w'imbeho",
+  "en": "Jumper",
+  "alias": "Jumper sweater",
+  "category": "clothes",
+  "price": 15000
+ },
+ {
+  "id": "m46",
+  "rw": "Ipantalo",
+  "en": "Trousers",
+  "alias": "Ipantalo",
+  "category": "clothes",
+  "price": 15000
+ },
+ {
+  "id": "m47",
+  "rw": "Moto",
+  "en": "Motorbike taxi",
+  "alias": "Bodaboda",
+  "category": "fees",
+  "price": 4000
+ },
+ {
+  "id": "m57",
+  "rw": "Kotegisi",
+  "en": "Sanitary pads",
+  "alias": "Cotex",
+  "category": "hygiene",
+  "price": 3600
+ },
+ {
+  "id": "m61",
+  "rw": "Itike",
+  "en": "Travel ticket",
+  "alias": "Ticket",
+  "category": "fees",
+  "price": 2500
+ },
+ {
+  "id": "m48",
+  "rw": "Imyenda y'imbere",
+  "en": "Underwear",
+  "alias": "Sous vetements",
+  "category": "clothes",
+  "price": 10000
+ },
+ {
+  "id": "m49",
+  "rw": "Umukandara",
+  "en": "Belt",
+  "alias": "Umukandara",
+  "category": "clothes",
+  "price": 2000
+ },
+ {
+  "id": "m50",
+  "rw": "Igikapu cy'ishuri",
+  "en": "School bag",
+  "alias": "Bag",
+  "category": "bedding",
+  "price": 15000
+ },
+ {
+  "id": "m51",
+  "rw": "Ivalisi",
+  "en": "Suitcase",
+  "alias": "Valise",
+  "category": "bedding",
+  "price": 40000
+ },
+ {
+  "id": "m52",
+  "rw": "Kuvureli",
+  "en": "Bed cover",
+  "alias": "Bed cover",
+  "category": "bedding",
+  "price": 10000
+ },
+ {
+  "id": "m53",
+  "rw": "Amashuka",
+  "en": "Bedsheets",
+  "alias": "Amashuka",
+  "category": "bedding",
+  "price": 5000
+ },
+ {
+  "id": "m54",
+  "rw": "Pijama",
+  "en": "Pyjamas",
+  "alias": "Pinjama",
+  "category": "clothes",
+  "price": 15000
+ },
+ {
+  "id": "m55",
+  "rw": "Ikanzu yo kurarana",
+  "en": "Nightdress",
+  "alias": "Robe de nuit",
+  "category": "clothes",
+  "price": 5000
+ },
+ {
+  "id": "m56",
+  "rw": "Igitenge",
+  "en": "Igitenge fabric",
+  "alias": "Igitenge",
+  "category": "clothes",
+  "price": 7000
+ },
+ {
+  "id": "m58",
+  "rw": "Isume ntoya",
+  "en": "Small towel",
+  "alias": "Towel(2)",
+  "category": "hygiene",
+  "price": 1000
+ },
+ {
+  "id": "m59",
+  "rw": "Isume",
+  "en": "Towel",
+  "alias": "Towel",
+  "category": "hygiene",
+  "price": 12000
+ },
+ {
+  "id": "m60",
+  "rw": "Imyenda ya siporo",
+  "en": "Sportswear",
+  "alias": "Sports wear",
+  "category": "clothes",
+  "price": 20000
+ }
+]
