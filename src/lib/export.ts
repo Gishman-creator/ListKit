@@ -1,12 +1,28 @@
 "use client"
-import type { WorkBook } from "xlsx"
+import { styledFile } from "./spreadsheet"
 
 /** Files are made here, in the page, from data the server already allowed this person to see. */
 
 export type SheetFormat = "xlsx" | "xls" | "ods" | "csv"
 export type ImageFormat = "png" | "jpg"
 type Cell = string | number | null | { value: number; formula: string }
-export type Sheet = { name: string; rows: Cell[][] }
+/** The first row is the heading. Columns are numbered from 0; the last one is the amount that counts. */
+export type Sheet = {
+  name: string
+  rows: Cell[][]
+  /** The last row adds up the others. */
+  total?: boolean
+  /** Columns of text, and columns to show in grey. */
+  left: number[]
+  quiet: number[]
+  /** How many columns stay in view when scrolling sideways. */
+  freeze: number
+  red?: boolean
+  /** Cells to show in yellow, as "column,row". */
+  changed?: Set<string>
+  /** Goes under the table, but not in a CSV. */
+  note?: string
+}
 type Column = { label: string; number?: boolean }
 export type Picture = {
   title: string
@@ -27,28 +43,19 @@ function save(blob: Blob, name: string) {
 export const columnName = (n: number): string => (n > 25 ? columnName(Math.floor(n / 26) - 1) : "") + String.fromCharCode(65 + (n % 26))
 
 export async function exportSheets(sheets: Sheet[], file: string, format: SheetFormat) {
-  const X = await import("xlsx")
-  const book: WorkBook = X.utils.book_new()
-  for (const { name, rows } of format === "csv" ? sheets.slice(0, 1) : sheets) {
-    // In a CSV, text starting with one of these would run as a formula when opened.
-    const plain = (c: Cell) => (typeof c === "object" ? (c?.value ?? null) : typeof c === "string" && format === "csv" && /^[=+\-@\t]/.test(c) ? `'${c}` : c)
-    const ws = X.utils.aoa_to_sheet(rows.map((r) => r.map(plain)))
-    rows.forEach((r, y) => r.forEach((c, x) => {
-      const cell = ws[`${columnName(x)}${y + 1}`]
-      if (!cell || typeof plain(c) !== "number") return
-      if (format !== "csv") cell.z = "#,##0"
-      if (c && typeof c === "object" && c.formula) cell.f = c.formula
-    }))
-    ws["!cols"] = (rows[0] ?? []).map((_, x) => ({ wch: Math.min(40, Math.max(5, ...rows.map((r) => String(plain(r[x] ?? null) ?? "").length)) + 3) }))
-    X.utils.book_append_sheet(book, ws, name)
-  }
-  const type = { xlsx: "xlsx", xls: "biff8", ods: "ods", csv: "csv" } as const
-  const data: ArrayBuffer | string = format === "csv" ? "\ufeff" + X.utils.sheet_to_csv(book.Sheets[book.SheetNames[0]]) : X.write(book, { bookType: type[format], type: "array", compression: true })
   const mime = {
     xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel",
     ods: "application/vnd.oasis.opendocument.spreadsheet", csv: "text/csv;charset=utf-8",
   }
-  save(new Blob([data], { type: mime[format] }), `${file}.${format}`)
+  save(new Blob([format === "csv" ? await csv(sheets[0]) : await styledFile(sheets, format)], { type: mime[format] }), `${file}.${format}`)
+}
+
+/** Plain text: a CSV can’t hold colours, formulas or a second sheet. */
+async function csv({ rows }: Sheet) {
+  const { utils } = await import("xlsx")
+  // Text starting with one of these would run as a formula when opened.
+  const plain = (c: Cell) => (typeof c === "object" ? (c?.value ?? null) : typeof c === "string" && /^[=+\-@\t]/.test(c) ? `'${c}` : c)
+  return "\ufeff" + utils.sheet_to_csv(utils.aoa_to_sheet(rows.map((r) => r.map(plain))))
 }
 
 const INK = "#23252c", GREEN = "#154229", PALE = "#f0f4ef", TINT = "#e4efe5", LINE = "#d9e0d9", MUTED = "#5b635f"

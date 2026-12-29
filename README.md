@@ -15,7 +15,7 @@ It works on phones and computers, can be installed as an app, and shows material
 - **Declining.** In full or in part (1 pair of shoes out of 2), one at a time, several together, or from the full table.
 - **Declining a price.** Whoever may decline can also turn down only the price and type a new one. The table and the sibling's own list then show what it was and who changed it.
 - **Locking.** The organizer or a parent can lock every list during a review. Declining still works.
-- **Exports.** The full table as .xlsx, .xls, .ods, .csv, .png or .jpg. Each list as an image, after a preview.
+- **Exports.** The full table as .xlsx, .xls or .ods with colours and formulas, or as .csv, .png or .jpg. Each list as an image, after a preview.
 - **Signing in.** Six-character codes for siblings; Google or a password for everyone else, by invitation.
 
 ## Built with

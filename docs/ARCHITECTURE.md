@@ -16,6 +16,7 @@ Pages are React Server Components that read the database directly. Everything th
 | `src/lib/session.ts` | Who is signed in, which pages they may open, and the limits on guessing |
 | `src/lib/auth.ts` | Passwords, invitation links and Google |
 | `src/lib/export.ts` | Spreadsheets and images, made in the browser |
+| `src/lib/spreadsheet.ts` | Colours, layout and formulas of the .xlsx, .xls and .ods files, which the free SheetJS leaves out |
 | `src/components/app/install.tsx`, `src/app/manifest.ts`, `public/sw.js` | Installing it as an app |
 | `scripts/schema.sql`, `scripts/setup.mjs` | The tables, and upgrades for older databases |
 | `data/materials.json` | The starting materials with their prices |

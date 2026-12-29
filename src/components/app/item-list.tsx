@@ -133,7 +133,7 @@ export function ItemList({ edit = [], decline = false, own = false, lang, items,
 
       {declining && byId.get(declining.materialId) && (
         <DeclineDialog key={declining.id} title={nameOf(byId.get(declining.materialId)!, lang)} rows={[{ item: declining, name: "Asked for" }]}
-          onClose={() => setDeclining(null)} onSave={(c) => save(c, "changed")} />
+          onClose={() => setDeclining(null)} onSave={(c) => save(c, c[0].price !== undefined ? "changed" : c[0].no > declining.no ? "declined" : "put back")} />
       )}
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>

@@ -45,7 +45,9 @@ export function FamilyTable({ lang, label, term, children, people, materials, it
     const at = (x: number) => columnName(2 + x * 2), end = 2 + people.length * 2, last = bought.length + 1
     return [
       {
-        name: "Full table",
+        name: "Full table", left: [1], quiet: [0, ...people.map((_, x) => 3 + x * 2)], freeze: 2, total: bought.length > 0,
+        changed: new Set(bought.flatMap((m, y) => people.flatMap((c, x) => (buy.some((i) => i.materialId === m.id && i.childId === c.id && i.changed) ? [`${2 + x * 2},${y + 1}`] : [])))),
+        note: buy.some((i) => i.changed) ? "Yellow: somebody changed this price." : undefined,
         rows: [
           ["#", "Description/Names", ...people.flatMap((c) => [c.name, "Qte"]), "Total"],
           ...bought.map((m, y) => [
@@ -60,7 +62,14 @@ export function FamilyTable({ lang, label, term, children, people, materials, it
           ]] : []),
         ],
       },
-      { name: "Declined", rows: [["Name", "Description", "Qte", "Price", "Amount"], ...no.map((i) => [child.get(i.childId) ?? "", material.get(i.materialId) ?? "", i.count, i.price, i.count * i.price])] },
+      {
+        name: "Declined", left: [0, 1], quiet: [2], freeze: 2, red: true, total: no.length > 0,
+        rows: [
+          ["Name", "Description", "Qte", "Price", "Amount"],
+          ...no.map((i, y) => [child.get(i.childId) ?? "", material.get(i.materialId) ?? "", i.count, i.price, { value: i.count * i.price, formula: `C${y + 2}*D${y + 2}` }]),
+          ...(no.length ? [["Total", null, null, null, { value: totalOf(no), formula: `SUM(E2:E${no.length + 1})` }]] : []),
+        ],
+      },
     ]
   }
   const picture = (): Picture => ({
@@ -99,7 +108,7 @@ export function FamilyTable({ lang, label, term, children, people, materials, it
         <div>
           <h1 className="text-3xl wide">Full table</h1>
           <p className="mt-1 max-w-prose text-muted-foreground">
-            {canDecline ? "Tap an amount to decline it or its price, or a material to do it for several people." : "Crossed-out amounts are declined and not counted."}{items.some((i) => i.changed) && " Yellow shows a price somebody changed."}
+            {canDecline ? "Tap an amount to change its price or decline it, or a material to do it for several people." : "Crossed-out amounts are declined and not counted."}{items.some((i) => i.changed) && " Yellow shows a price somebody changed."}
           </p>
         </div>
         <ExportMenu file={`Full table, ${term}`} sheets={sheets} picture={picture} copy={copy} />
