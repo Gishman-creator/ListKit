@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 const JOBS = [
   { who: "The organizer", does: "Opens a term, invites each person and sets their role.", look: "bg-foreground text-white" },
   { who: "Each sibling", does: "Signs in with a code or an email, then adds what they need with prices.", look: "bg-highlight text-foreground" },
-  { who: "Father", does: "Looks through every list and declines what won’t be bought.", look: "bg-primary text-white" },
+  { who: "A parent", does: "Looks through every list and declines what won’t be bought.", look: "bg-primary text-white" },
 ]
 const WORDS = [["Inkweto", "Shoes"], ["Agasokozo", "Comb"], ["Isabune yo koga", "Bath soap"], ["Umukasi", "Scissors"], ["Amashuka", "Bedsheets"], ["Umukandara", "Belt"]]
 const PRICES = [
@@ -32,7 +32,7 @@ export default function Landing() {
           <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-20">
             <div>
               <h1 className="text-[clamp(2.6rem,6.4vw,5.25rem)] leading-[0.98] wide">One school list for the whole family</h1>
-              <p className="mt-6 max-w-lg text-lg text-white/90 sm:text-xl">Every child adds what they need for the term. Father declines what can wait. The total keeps up by itself.</p>
+              <p className="mt-6 max-w-lg text-lg text-white/90 sm:text-xl">Every child adds what they need for the term. A parent declines what can wait. The total keeps up by itself.</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button size="lg" className="bg-highlight text-foreground hover:bg-highlight/85" nativeButton={false} render={<Link href="/join" />}>Sign in <ArrowRight aria-hidden /></Button>
                 <Button size="lg" variant="outline" className="border-white/50 bg-transparent text-white hover:bg-white/15 hover:text-white" nativeButton={false} render={<Link href="/join?with=code" />}>Enter my code</Button>
