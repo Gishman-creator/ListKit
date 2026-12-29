@@ -21,7 +21,7 @@ type Props = {
   prices: OwnPrice[]
   /** The list being filled in. */
   child: { id: string; name: string }
-  /** Organizer only: lets one choice go to several children at once. */
+  /** Lets one choice go to several lists at once. */
   everyone?: Child[]
   onAdd: (picks: Pick[], childIds: string[]) => Promise<Result>
 }
@@ -91,7 +91,7 @@ function Body({ lang, materials, items, prices, child, everyone, onAdd, close }:
     >
       <SheetHeader>
         <SheetTitle>Add materials</SheetTitle>
-        <SheetDescription>{everyone ? "Tap everyone who needs them, then tap the materials." : "Tap everything you need. Change any price that’s different for you."}</SheetDescription>
+        <SheetDescription>{everyone ? `Tap who needs them, then the materials.${everyone.some((k) => k.shared) ? " What goes on All is bought once, for everyone." : ""}` : "Tap everything you need. Change any price that’s different for you."}</SheetDescription>
       </SheetHeader>
       <div className="grid gap-3 border-b px-4 py-3">
         {everyone && (

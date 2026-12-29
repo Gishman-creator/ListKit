@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS terms (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   is_open INTEGER NOT NULL DEFAULT 1,     -- 1 for the current term only; every other term is read-only
-  locked_at INTEGER,                      -- set while the father reviews: nobody can add or change items
+  locked_at INTEGER,                      -- set while a parent reviews: nobody can add or change items
   created_at INTEGER NOT NULL
 );
 
@@ -14,8 +14,9 @@ CREATE TABLE IF NOT EXISTS children (
   email TEXT,                             -- lower case; unique (index in setup.mjs)
   password_hash TEXT,
   google_id TEXT,                         -- the Google account they connected
-  role TEXT NOT NULL DEFAULT 'sibling',   -- sibling, organizer, father or viewer
-  is_shared INTEGER NOT NULL DEFAULT 0,   -- things bought once for everyone
+  role TEXT NOT NULL DEFAULT 'sibling',   -- sibling, organizer or parent
+  permissions TEXT NOT NULL DEFAULT '',    -- what a parent may do, such as view,decline,lock
+  is_shared INTEGER NOT NULL DEFAULT 0,   -- the All list: things bought once for everyone
   created_at INTEGER NOT NULL,
   removed_at INTEGER
 );

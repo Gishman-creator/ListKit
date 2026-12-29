@@ -5,7 +5,8 @@ Found a problem? Please contact the owner privately through their [GitHub profil
 ## What protects the lists
 
 - **Roles are checked on the server**, in every page and every action, from the session and never from the page.
-- **Siblings only receive their own list.** Other siblings' fees, codes and emails are never sent to them.
+- **Permissions are read again on every request**, so taking one back works at once, without signing the parent out. Only the organizer can change them.
+- **Siblings only receive their own list and the All list.** Other siblings' fees, codes and emails are never sent to them.
 - **Sessions** last 30 days. The cookie can't be read by scripts, and the database only holds its hash.
 - **Passwords** are stored with scrypt and a random salt. An unknown email and a wrong password get the same answer.
 - **Invitation links** work once, for 7 days, and only the newest one works. Only their hash is stored.

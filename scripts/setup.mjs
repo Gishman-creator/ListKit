@@ -67,6 +67,10 @@ if (!(await has("children", "email"))) {
   ], "write")
   console.log("People can sign in with email or Google. Codes are now for siblings only.")
 }
+if (!(await has("children", "permissions"))) {
+  await db.execute("ALTER TABLE children ADD COLUMN permissions TEXT NOT NULL DEFAULT ''")
+  console.log("Parents can now have permissions.")
+}
 await db.batch([
   "CREATE UNIQUE INDEX IF NOT EXISTS children_email ON children (email)",
   "CREATE UNIQUE INDEX IF NOT EXISTS children_google ON children (google_id)",
@@ -98,6 +102,13 @@ if (!(await count("children")) && !(await count("terms")) && existsSync(file("da
   ], "write")
   console.log(`Added ${children.length} lists and ${terms.length} terms from the spreadsheets.`)
 }
+// Father and viewer became one role, parent. Each keeps exactly what they could do before.
+await db.batch([
+  "UPDATE children SET role = 'parent', permissions = 'view,decline,lock' WHERE role = 'father'",
+  "UPDATE children SET role = 'parent', permissions = 'view,edit,shared' WHERE role = 'viewer'",
+  // the All list, for what is bought once for all the siblings
+  { sql: "INSERT INTO children (id, name, is_shared, created_at) SELECT 'all', 'All', 1, ? WHERE NOT EXISTS (SELECT 1 FROM children WHERE is_shared = 1)", args: [now] },
+], "write")
 // Only one term is current: the newest open one.
 await db.execute("UPDATE terms SET is_open = 0 WHERE is_open = 1 AND id <> (SELECT id FROM terms WHERE is_open = 1 ORDER BY created_at DESC LIMIT 1)")
 // The main organizer comes from .env.local, so they can sign in with Google without being invited.

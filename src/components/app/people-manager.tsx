@@ -2,7 +2,7 @@
 import { Copy, Link2, Pencil, RefreshCw, Trash2, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { addPerson, inviteLink, removePerson, replaceCode, setInTerm, updatePerson } from "@/app/actions"
+import { addPerson, inviteLink, removePerson, replaceCode, setInTerm, setPermission, updatePerson } from "@/app/actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useRun } from "@/hooks"
-import { canHaveList, PERSON_ROLES, ROLE_INFO, type Person, type PersonRole, type Term } from "@/lib/types"
+import { canHaveList, PARENT_START, PERMISSION_KEYS, PERMISSIONS, PERSON_ROLES, ROLE_INFO, type Permission, type Person, type PersonRole, type Term } from "@/lib/types"
 import { Confirm } from "./confirm"
 import { NameDialog } from "./name-dialog"
 
@@ -32,6 +32,22 @@ function RoleSelect({ id, value, onChange }: { id: string; value: PersonRole | n
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+/** What a parent may do. Seeing the lists comes with everything else. */
+function Permissions({ name, can, disabled, onChange }: { name?: string; can: Permission[]; disabled?: boolean; onChange: (p: Permission, on: boolean) => void }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm font-bold">{name ? `What ${name} can do` : "What they can do"}</legend>
+      <div className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
+        {PERMISSION_KEYS.map((p) => (
+          <label key={p} className="flex min-h-9 cursor-pointer items-center gap-2.5">
+            <Checkbox checked={can.includes(p)} disabled={disabled} onCheckedChange={(v) => onChange(p, v)} /> {PERMISSIONS[p]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
@@ -77,6 +93,7 @@ function InviteButton({ person: p }: { person: Person }) {
 export function PeopleManager({ people, term }: { people: Person[]; term: Term | null }) {
   const [name, setName] = useState(""), [email, setEmail] = useState("")
   const [role, setRole] = useState<PersonRole | null>(null)
+  const [can, setCan] = useState<Permission[]>(PARENT_START)
   const [busy, setBusy] = useState(false)
   const [fresh, setFresh] = useState<{ name: string; code: string | null; link: string | null } | null>(null)
   const sibling = role === "sibling"
@@ -93,11 +110,12 @@ export function PeopleManager({ people, term }: { people: Person[]; term: Term |
           if (!role) return
           setBusy(true)
           try {
-            const r = await addPerson({ name: sibling ? name : "", email, role })
+            const r = await addPerson({ name: sibling ? name : "", email, role, can })
             if (!r.ok) return void toast.error(r.error)
             setFresh(r)
             setName("")
             setEmail("")
+            setCan(PARENT_START)
           } catch {
             toast.error("Not saved. Check the connection and try again.")
           } finally {
@@ -122,6 +140,7 @@ export function PeopleManager({ people, term }: { people: Person[]; term: Term |
               <Input id="new-email" type="email" className="bg-background" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
           )}
+          {role === "parent" && <div className="sm:col-span-2"><Permissions can={can} onChange={(p, on) => setCan((s) => (on ? [...new Set<Permission>([...s, "view", p])] : p === "view" ? [] : s.filter((x) => x !== p)))} /></div>}
           {role && <Button type="submit" className="self-end justify-self-start" disabled={busy || !(sibling ? name : email).trim()}><UserPlus aria-hidden /> {sibling ? "Add" : "Make invitation"}</Button>}
         </div>
         {fresh && (
@@ -162,6 +181,7 @@ function PersonRow({ person: p, term }: { person: Person; term: Term | null }) {
             <Checkbox checked={p.inTerm} disabled={pending} onCheckedChange={(v) => run(() => setInTerm(p.id, v))} /> Has a list in {term.name}
           </label>
         )}
+        {p.role === "parent" && <Permissions name={p.name} can={p.can} disabled={pending} onChange={(permission, on) => run(() => setPermission(p.id, permission, on))} />}
       </div>
       <span className="text-lg font-bold tracking-widest empty:hidden sm:empty:block">{p.code && spaced(p.code)}</span>
       <span className="-ml-2 flex gap-1 sm:ml-0 sm:justify-end">

@@ -80,20 +80,20 @@ export function AccountMenu({ name, role }: { name: string; role: PersonRole }) 
   )
 }
 
-/** Father's switch: stops everyone from adding or changing materials while he reviews. */
+/** Stops everyone from adding or changing materials while someone reviews. */
 export function LockLists({ term, className }: { term: Term; className?: string }) {
   if (!term.open) return null
   return term.locked ? (
-    <Confirm title="Unlock the lists?" text="Everyone can add and change their materials again. What you declined stays declined." action="Unlock lists" run={() => setLocked(term.id, false)}
+    <Confirm title="Unlock the lists?" text="Everyone can add and change their materials again. What was declined stays declined." action="Unlock lists" run={() => setLocked(term.id, false)}
       after={() => toast.success("The lists are unlocked")} trigger={<Button className={className}><LockOpen aria-hidden /> Unlock lists</Button>} />
   ) : (
-    <Confirm title="Lock the lists?" text="Nobody can add, change or remove materials until you unlock them. You can still decline." action="Lock lists" run={() => setLocked(term.id, true)}
+    <Confirm title="Lock the lists?" text="Nobody can add, change or remove materials until you unlock them. Declining still works." action="Lock lists" run={() => setLocked(term.id, true)}
       after={() => toast.success("The lists are locked")} trigger={<Button className={className}><Lock aria-hidden /> Lock lists</Button>} />
   )
 }
 
-/** Says why nothing can be changed: the term is over, or Father has locked the lists. */
-export function TermNotice({ terms, term, role }: { terms: Term[]; term: Term | null; role: PersonRole }) {
+/** Says why nothing can be changed: the term is over, or the lists are locked. */
+export function TermNotice({ terms, term, reviewing }: { terms: Term[]; term: Term | null; reviewing?: boolean }) {
   const [pending, start] = useTransition()
   if (!term || canEdit(term)) return null
   const now = terms.find((t) => t.open)
@@ -103,7 +103,7 @@ export function TermNotice({ terms, term, role }: { terms: Term[]; term: Term | 
       <p className="flex min-h-9 items-center gap-2 font-semibold">
         <Icon className="size-5 shrink-0" aria-hidden />
         {!term.open ? `${term.name} is a past term. You can look, but not change it.`
-          : role === "father" ? "The lists are locked. Nobody can add or change materials while you review."
+          : reviewing ? "The lists are locked. Nobody can add or change materials, but you can still decline."
           : "The lists are locked for review. Nobody can add or change materials now."}
       </p>
       {!term.open && now && <Button size="sm" disabled={pending} onClick={() => start(() => setTerm(now.id))}>Go to {now.name}</Button>}

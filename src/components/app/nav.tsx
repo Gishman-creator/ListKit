@@ -2,24 +2,25 @@
 import { Ban, CalendarDays, LayoutGrid, NotebookPen, Table2, Users } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import type { Role } from "@/lib/types"
+import type { Permission, Role } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-const LINKS = [
-  { to: "", label: "Overview", icon: LayoutGrid, for: ["organizer", "father", "viewer"] },
-  { to: "/declined", label: "Declined", icon: Ban, for: ["organizer", "father", "viewer"] },
-  { to: "/table", label: "Full table", short: "Table", icon: Table2, for: ["organizer", "father", "viewer"] },
-  { to: "/materials", label: "Materials", icon: NotebookPen, for: ["organizer"] },
-  { to: "/people", label: "People", icon: Users, for: ["organizer"] },
-  { to: "/terms", label: "Terms", icon: CalendarDays, for: ["organizer"] },
+/** `need` is the permission that shows it. Without one, only the organizer sees it. */
+const LINKS: { to: string; label: string; short?: string; icon: typeof Ban; need?: Permission }[] = [
+  { to: "", label: "Overview", icon: LayoutGrid, need: "view" },
+  { to: "/declined", label: "Declined", icon: Ban, need: "view" },
+  { to: "/table", label: "Full table", short: "Table", icon: Table2, need: "view" },
+  { to: "/materials", label: "Materials", icon: NotebookPen, need: "materials" },
+  { to: "/people", label: "People", icon: Users },
+  { to: "/terms", label: "Terms", icon: CalendarDays },
 ]
 
-export function Nav({ role, bar, declined }: { role: Role; bar?: boolean; declined: number }) {
+export function Nav({ role, can, bar, declined }: { role: Role; can: Permission[]; bar?: boolean; declined: number }) {
   const path = usePathname()
   const base = `/${role}`
   return (
     <nav aria-label="Sections" className={bar ? "flex justify-around" : "grid gap-1"}>
-      {LINKS.filter((l) => l.for.includes(role)).map((l) => {
+      {LINKS.filter((l) => (l.need ? can.includes(l.need) : role === "organizer")).map((l) => {
         const on = l.to ? path.startsWith(base + l.to) : path === base || path.startsWith(base + "/child")
         return (
           <Link

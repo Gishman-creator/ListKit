@@ -6,20 +6,26 @@ import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { cleanEmail, createInvite, emailTaken, nameFromEmail } from "@/lib/auth"
 import { all, db, one, run } from "@/lib/db"
-import { endSession, getPerson, mayTry, startSession } from "@/lib/session"
+import { endSession, getPerson, mayTry, startSession, type SignedIn } from "@/lib/session"
 import { inTerm } from "@/lib/data"
-import { canHaveList, homeOf, PERSON_ROLES, ROLE_INFO, type PersonRole, CATEGORIES, CODE_ALPHABET, CODE_LENGTH, cleanCode, type Category, type Decline, type Lang, type Pick, type Result } from "@/lib/types"
+import { canHaveList, homeOf, PARENT_START, PERMISSION_KEYS, PERSON_ROLES, ROLE_INFO, type Permission, type PersonRole, CATEGORIES, CODE_ALPHABET, CODE_LENGTH, cleanCode, type Category, type Decline, type Lang, type Pick, type Result } from "@/lib/types"
 
 /*
  * Every action checks who is asking, from their session and never from the page.
  *  - my…  : a person's own list.
- *  - the rest: for the roles named in only().
+ *  - the rest: for whoever has one of the permissions named in may(), or for the organizer alone.
  */
-async function only(...roles: PersonRole[]): Promise<(Result & { ok: false }) | null> {
+type Denied = Result & { ok: false }
+async function check(ok: (me: SignedIn) => boolean): Promise<Denied | null> {
   const me = await getPerson()
   if (!me) return { ok: false, error: "Your session has ended. Sign in again." }
-  return roles.includes(me.role) ? null : { ok: false, error: `You are signed in as ${me.name}, who can’t change this.` }
+  return ok(me) ? null : { ok: false, error: `You are signed in as ${me.name}, who can’t change this.` }
 }
+const organizerOnly = () => check((me) => me.role === "organizer")
+const may = (...any: Permission[]) => check((me) => any.some((p) => me.can.includes(p)))
+const can = async (p: Permission) => Boolean((await getPerson())?.can.includes(p))
+/** SQL for the lists this person may change: siblings' lists, the All list, or both. */
+const listsICanEdit = async () => `SELECT id FROM children WHERE (is_shared = 0 AND ${Number(await can("edit"))}) OR (is_shared = 1 AND ${Number(await can("shared"))})`
 
 const PAST = "This can’t be changed. The lists are locked for review, or the term is over."
 const EDITABLE = "SELECT id FROM terms WHERE is_open = 1 AND locked_at IS NULL"
@@ -81,7 +87,7 @@ async function isEditable(termId: string) {
 
 /**
  * One recommended price per material, never for fees. A price a sibling types becomes the one offered to the next.
- * What the organizer or a viewer types on one list only fills a gap; they change recommended prices on the Materials page.
+ * What the organizer or a parent types on one list only fills a gap; recommended prices are changed on the Materials page.
  */
 const recommend = (materialId: string, price: number, foundBy: string | null) => ({
   sql: `UPDATE materials SET price = ?1, price_by = ?2 WHERE id = ?3 AND category <> 'fees' AND ?1 > 0 AND price <> ?1 AND (?2 IS NOT NULL OR price = 0)`,
@@ -117,10 +123,10 @@ export async function myAddItems(termId: string, picks: Pick[]): Promise<Result>
   return insertPicks(String(termId), [me.id], picks, me.id)
 }
 export async function addItems(termId: string, childIds: string[], picks: Pick[]): Promise<Result> {
-  const denied = await only("organizer", "viewer")
+  const denied = await may("edit", "shared")
   if (denied) return denied
   const wanted = ids(childIds)
-  const real = new Set((await all(`SELECT id FROM children c WHERE removed_at IS NULL AND ${inTerm("?")}`, [String(termId)])).map((r) => r.id))
+  const real = new Set((await all(`SELECT id FROM children c WHERE removed_at IS NULL AND ${inTerm("?")} AND id IN (${await listsICanEdit()})`, [String(termId)])).map((r) => r.id))
   if (!(await isEditable(String(termId)))) return fail(PAST)
   return insertPicks(String(termId), wanted.filter((id) => real.has(id)), picks)
 }
@@ -129,8 +135,8 @@ export async function addItems(termId: string, childIds: string[], picks: Pick[]
 const UPDATE = `UPDATE items SET qty = ?1, declined_qty = CASE WHEN declined_qty = qty THEN ?1 ELSE min(declined_qty, ?1) END, priced_at = CASE WHEN price <> ?2 THEN ?3 ELSE priced_at END, price = ?2
   WHERE id = ?4 AND term_id IN (${EDITABLE})`
 const MINE = ` AND child_id = ?5 AND declined_qty = 0`
-/** Only the organizer may change something Father has declined. */
-const KEEP_DECLINES = async () => ((await getPerson())?.role === "organizer" ? "" : " AND declined_qty = 0")
+/** Only lists they may change, and only someone who may decline can change something that was declined. */
+const ALLOWED = async () => ` AND child_id IN (${await listsICanEdit()})${(await can("decline")) ? "" : " AND declined_qty = 0"}`
 const LOCKED = "This can’t be changed any more. It may have been declined, the lists may be locked for review, or the term is over."
 
 export async function myUpdateItem(id: string, qty: number, price: number): Promise<Result> {
@@ -146,10 +152,10 @@ export async function myUpdateItem(id: string, qty: number, price: number): Prom
   return done()
 }
 export async function updateItem(id: string, qty: number, price: number): Promise<Result> {
-  const denied = await only("organizer", "viewer")
+  const denied = await may("edit", "shared")
   if (denied) return denied
   if (okQty(qty) === null || okPrice(price) === null) return fail("Check the quantity and price.")
-  return (await run(UPDATE + (await KEEP_DECLINES()), [qty, price, Date.now(), String(id)])) ? done() : fail("This can’t be changed. It was removed, the lists are locked, or the term is over.")
+  return (await run(UPDATE + (await ALLOWED()), [qty, price, Date.now(), String(id)])) ? done() : fail("This can’t be changed. It was removed, the lists are locked, or the term is over.")
 }
 export async function myRemoveItem(id: string): Promise<Result> {
   const me = await mySelf()
@@ -161,33 +167,32 @@ export async function myRemoveItem(id: string): Promise<Result> {
   return n ? done() : fail(LOCKED)
 }
 export async function removeItem(id: string): Promise<Result> {
-  const denied = await only("organizer", "viewer")
+  const denied = await may("edit", "shared")
   if (denied) return denied
-  const n = await run(`DELETE FROM items WHERE id = ? AND term_id IN (${EDITABLE})` + (await KEEP_DECLINES()), [String(id)])
+  const n = await run(`DELETE FROM items WHERE id = ? AND term_id IN (${EDITABLE})` + (await ALLOWED()), [String(id)])
   return n ? done() : fail(LOCKED)
 }
 
 /** Declining is the one thing that changes what counts. `no` is how many pieces are declined: 0 puts it all back. */
 export async function setDeclines(changes: Decline[]): Promise<Result> {
-  const denied = await only("organizer", "father")
+  const denied = await may("decline")
   if (denied) return denied
   const list = (Array.isArray(changes) ? changes : []).slice(0, 500).map((c) => ({ id: String(c?.id), no: whole(c?.no, 0, 9_999) }))
   if (!list.length || list.some((c) => c.no === null)) return fail("Select at least one material.")
-  const father = (await getPerson())?.role === "father"
   const results = await db().batch(
     list.map((c) => ({
-      // while the lists are locked, only the father decides
-      sql: `UPDATE items SET declined_qty = min(qty, ?) WHERE id = ? AND term_id IN (${father ? "SELECT id FROM terms WHERE is_open = 1" : EDITABLE})`,
+      // works while the lists are locked too: that is what locking them is for
+      sql: "UPDATE items SET declined_qty = min(qty, ?) WHERE id = ? AND term_id IN (SELECT id FROM terms WHERE is_open = 1)",
       args: [c.no, c.id],
     })),
     "write"
   )
-  return results.some((r) => r.rowsAffected) ? done() : fail("This can’t be changed. It was removed, the lists are locked, or the term is over.")
+  return results.some((r) => r.rowsAffected) ? done() : fail("This can’t be changed. It was removed, or the term is over.")
 }
 
-/** Father only. While locked, nobody can add, change or remove items in the current term. */
+/** While locked, nobody can add, change or remove items in the current term. */
 export async function setLocked(termId: string, locked: boolean): Promise<Result> {
-  const denied = await only("father")
+  const denied = await may("lock")
   if (denied) return denied
   const n = await run("UPDATE terms SET locked_at = ? WHERE id = ? AND is_open = 1", [locked ? Date.now() : null, String(termId)])
   return n ? done() : fail("Only the current term can be locked.")
@@ -202,8 +207,8 @@ const checkMaterial = (m: MaterialInput) => {
 }
 
 /** Anyone who fills in lists can add something that isn't on the list yet. */
-export async function createMaterial(input: MaterialInput): Promise<(Result & { ok: false }) | { ok: true; id: string }> {
-  const denied = await only("organizer", "sibling", "viewer")
+export async function createMaterial(input: MaterialInput): Promise<Denied | { ok: true; id: string }> {
+  const denied = await check((me) => me.role === "sibling" || (["edit", "shared", "materials"] as const).some((p) => me.can.includes(p)))
   if (denied) return denied
   const m = checkMaterial(input)
   if (!m) return { ok: false, error: "Give it a name in at least one language." }
@@ -218,7 +223,7 @@ export async function createMaterial(input: MaterialInput): Promise<(Result & { 
   return { ok: true, id }
 }
 export async function updateMaterial(id: string, input: MaterialInput): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await may("materials")
   if (denied) return denied
   const m = checkMaterial(input)
   if (!m) return fail("Give it a name in at least one language.")
@@ -229,7 +234,7 @@ export async function updateMaterial(id: string, input: MaterialInput): Promise<
   return done()
 }
 export async function removeMaterial(id: string): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await may("materials")
   if (denied) return denied
   await run("UPDATE materials SET removed_at = ? WHERE id = ?", [Date.now(), String(id)])
   return done()
@@ -245,6 +250,7 @@ async function freshCode() {
   }
 }
 const okRole = (r: unknown) => PERSON_ROLES.find((x) => x === r) ?? null
+const store = (list: unknown) => { const has = ids(list); return has.includes("view") ? PERMISSION_KEYS.filter((p) => has.includes(p)).join(",") : "" }
 /** Someone has to be able to run the app. */
 const lastOrganizer = async (id: string) =>
   !(await one("SELECT 1 FROM children WHERE role = 'organizer' AND removed_at IS NULL AND id <> ?", [id])) &&
@@ -252,7 +258,7 @@ const lastOrganizer = async (id: string) =>
 const JOIN_CURRENT = "INSERT INTO term_people (term_id, child_id) SELECT t.id, ? FROM terms t WHERE t.is_open = 1 ON CONFLICT DO NOTHING"
 const LEAVE_CURRENT = "DELETE FROM term_people WHERE child_id = ? AND term_id IN (SELECT id FROM terms WHERE is_open = 1)"
 
-type PersonInput = { name: string; email: string; role: PersonRole }
+type PersonInput = { name: string; email: string; role: PersonRole; can?: Permission[] }
 /** Siblings need a name, and an email only if they want one. Everyone else is invited by email. */
 async function checkPerson(input: PersonInput, id = "") {
   const role = okRole(input?.role), typed = text(input?.email, 254), email = cleanEmail(typed)
@@ -265,15 +271,15 @@ async function checkPerson(input: PersonInput, id = "") {
   return { role, email, name }
 }
 
-export async function addPerson(input: PersonInput): Promise<(Result & { ok: false }) | { ok: true; name: string; code: string | null; link: string | null }> {
-  const denied = await only("organizer")
+export async function addPerson(input: PersonInput): Promise<Denied | { ok: true; name: string; code: string | null; link: string | null }> {
+  const denied = await organizerOnly()
   if (denied) return denied
   const p = await checkPerson(input)
   if (p.error !== undefined) return { ok: false, error: p.error }
   const code = p.role === "sibling" ? await freshCode() : null, id = randomUUID()
   await db().batch(
     [
-      { sql: "INSERT INTO children (id, name, email, code, role, created_at) VALUES (?, ?, ?, ?, ?, ?)", args: [id, p.name, p.email, code, p.role, Date.now()] },
+      { sql: "INSERT INTO children (id, name, email, code, role, permissions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [id, p.name, p.email, code, p.role, p.role === "parent" ? store(input.can ?? PARENT_START) : "", Date.now()] },
       ...(p.role === "sibling" ? [{ sql: JOIN_CURRENT, args: [id] }] : []),
     ],
     "write"
@@ -283,7 +289,7 @@ export async function addPerson(input: PersonInput): Promise<(Result & { ok: fal
   return { ok: true, name: p.name, code, link }
 }
 export async function updatePerson(id: string, input: PersonInput): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await organizerOnly()
   if (denied) return denied
   const was = await one("SELECT role, email, code FROM children WHERE id = ? AND is_shared = 0 AND removed_at IS NULL", [String(id)])
   if (!was) return fail("That person was removed.")
@@ -295,6 +301,8 @@ export async function updatePerson(id: string, input: PersonInput): Promise<Resu
   await db().batch(
     [
       { sql: "UPDATE children SET name = ?, role = ?, email = ?, code = ? WHERE id = ?", args: [p.name, p.role, p.email, code, String(id)] },
+      // someone who becomes a parent starts with the usual permissions; the organizer changes them on the People page
+      ...(p.role !== was.role ? [{ sql: "UPDATE children SET permissions = ? WHERE id = ?", args: [p.role === "parent" ? store(PARENT_START) : "", String(id)] }] : []),
       // a different email means a different Google account, and an old link was for the old address
       ...(newEmail ? [
         { sql: "UPDATE children SET google_id = NULL, password_hash = CASE WHEN email IS NULL THEN NULL ELSE password_hash END WHERE id = ?", args: [String(id)] },
@@ -307,9 +315,20 @@ export async function updatePerson(id: string, input: PersonInput): Promise<Resu
   )
   return done()
 }
+/** Grants or takes back one permission. It counts from the parent's next click. Seeing the lists comes with every other one. */
+export async function setPermission(id: string, permission: Permission, on: boolean): Promise<Result> {
+  const denied = await organizerOnly()
+  if (denied) return denied
+  if (!PERMISSION_KEYS.includes(permission)) return fail("Choose a permission.")
+  const p = await one("SELECT permissions FROM children WHERE id = ? AND role = 'parent' AND removed_at IS NULL", [String(id)])
+  if (!p) return fail("Only parents have permissions.")
+  const has = String(p.permissions).split(",")
+  await run("UPDATE children SET permissions = ? WHERE id = ?", [store(on === true ? [...has, "view", permission] : has.filter((x) => x !== permission)), String(id)])
+  return done()
+}
 /** A link to join, or to choose a new password. The one before it stops working. */
-export async function inviteLink(id: string): Promise<(Result & { ok: false }) | { ok: true; link: string }> {
-  const denied = await only("organizer")
+export async function inviteLink(id: string): Promise<Denied | { ok: true; link: string }> {
+  const denied = await organizerOnly()
   if (denied) return denied
   const p = await one("SELECT email FROM children WHERE id = ? AND is_shared = 0 AND removed_at IS NULL", [String(id)])
   if (!p?.email) return { ok: false, error: "Add their email first, with the pencil." }
@@ -317,7 +336,7 @@ export async function inviteLink(id: string): Promise<(Result & { ok: false }) |
 }
 /** Whether someone has a list in the current term. Leaving hides their list; it comes back if they return. */
 export async function setInTerm(id: string, on: boolean): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await organizerOnly()
   if (denied) return denied
   const p = await one("SELECT role FROM children WHERE id = ? AND is_shared = 0 AND removed_at IS NULL", [String(id)])
   if (!p || !canHaveList(p.role as PersonRole)) return fail("Only siblings and the organizer can have a list.")
@@ -326,7 +345,7 @@ export async function setInTerm(id: string, on: boolean): Promise<Result> {
 }
 /** A new code also signs out every device that used the old one. */
 export async function replaceCode(id: string): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await organizerOnly()
   if (denied) return denied
   const code = await freshCode()
   await db().batch(
@@ -340,7 +359,7 @@ export async function replaceCode(id: string): Promise<Result> {
 }
 /** They leave the current term. Past terms keep what they had. */
 export async function removePerson(id: string): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await organizerOnly()
   if (denied) return denied
   if (await lastOrganizer(String(id))) return fail("Someone has to be the organizer. Give that role to another person first.")
   await db().batch(
@@ -358,7 +377,7 @@ export async function removePerson(id: string): Promise<Result> {
 /* ---------- terms ---------- */
 
 export async function createTerm(name: string, people: string[], copyFrom: string | null): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await organizerOnly()
   if (denied) return denied
   const clean = text(name, 60)
   if (!clean) return fail("Give the term a name.")
@@ -387,7 +406,7 @@ export async function createTerm(name: string, people: string[], copyFrom: strin
   return done()
 }
 export async function renameTerm(id: string, name: string): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await organizerOnly()
   if (denied) return denied
   const clean = text(name, 60)
   if (!clean) return fail("Give the term a name.")
@@ -396,7 +415,7 @@ export async function renameTerm(id: string, name: string): Promise<Result> {
 }
 /** The chosen term becomes the only one that can be changed. */
 export async function makeCurrent(id: string): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await organizerOnly()
   if (denied) return denied
   if (!(await one("SELECT id FROM terms WHERE id = ?", [String(id)]))) return fail("That term no longer exists.")
   await run("UPDATE terms SET is_open = (id = ?)", [String(id)])
@@ -404,7 +423,7 @@ export async function makeCurrent(id: string): Promise<Result> {
   return done()
 }
 export async function deleteTerm(id: string): Promise<Result> {
-  const denied = await only("organizer")
+  const denied = await organizerOnly()
   if (denied) return denied
   await db().batch(
     [

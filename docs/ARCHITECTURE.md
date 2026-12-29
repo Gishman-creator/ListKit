@@ -9,8 +9,9 @@ Pages are React Server Components that read the database directly. Everything th
 | `src/app/actions.ts` | Lists, declines, materials, people and terms |
 | `src/app/account-actions.ts` | Signing in, invitations and settings |
 | `src/app/api/auth/google/` | The trip to Google and back |
-| `src/app/[role]/` | Pages for the organizer, father and viewer |
+| `src/app/[role]/` | Pages for the organizer and parents |
 | `src/app/me/` | A sibling's own list |
+| `src/lib/types.ts` | Roles, permissions, and the sums every page uses |
 | `src/lib/data.ts` | Everything that reads lists, including who is in a term |
 | `src/lib/session.ts` | Who is signed in, which pages they may open, and the limits on guessing |
 | `src/lib/auth.ts` | Passwords, invitation links and Google |
@@ -21,8 +22,8 @@ Pages are React Server Components that read the database directly. Everything th
 
 ## Tables
 
-- `terms`: exactly one is current (`is_open`). `locked_at` is set while Father reviews.
-- `children`: everyone who uses ListKit, with their role. One row can be a list shared by everyone (`is_shared`).
+- `terms`: exactly one is current (`is_open`). `locked_at` is set while the lists are locked.
+- `children`: everyone who uses ListKit, with their role. `permissions` holds what a parent may do, such as `view,decline,lock`. One row is the All list (`is_shared`): it is in every term and nobody signs in as it.
 - `term_people`: who has a list in which term.
 - `materials`: what can be added, in both languages, each with one recommended price.
 - `items`: one material on one person's list in one term. `price` is for one piece, and `declined_qty` says how many of `qty` won't be bought.
@@ -32,6 +33,8 @@ Pages are React Server Components that read the database directly. Everything th
 
 - Total = (quantity − declined) × price. Nothing else changes it.
 - Adding something already on a list leaves it as it is, so nobody can undo a decline by adding it again.
-- A sibling's price becomes the recommended one. The organizer's and viewer's only fill a missing price. Fees are never shared.
+- A sibling's price becomes the recommended one. The organizer's and parents' only fill a missing price. Fees are never shared.
+- An item on the All list counts once in the family total, and in no sibling's total.
+- A page opens with `enter(role, permission)` and an action starts with `may(permission)`. To add a permission, add it to `PERMISSIONS` in `types.ts` and check it in both places.
 - A person who is removed keeps their lists in past terms.
 - An open page picks up other people's changes every 20 seconds.

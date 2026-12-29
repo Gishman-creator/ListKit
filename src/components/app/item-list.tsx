@@ -1,5 +1,5 @@
 "use client"
-import { Pencil, Undo2 } from "lucide-react"
+import { Ban, Pencil, Undo2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { myRemoveItem, myUpdateItem, removeItem, setDeclines, updateItem } from "@/app/actions"
@@ -12,14 +12,19 @@ import { Label } from "@/components/ui/label"
 import { useRun } from "@/hooks"
 import {
   CATEGORIES, CATEGORY_KEYS, declinedOf, kept, money, nameOf, otherNameOf, plural, totalOf,
-  type Child, type Decline, type Item, type Lang, type Material, type Mode, type OwnPrice, type Part,
+  type Child, type Decline, type Item, type Lang, type Material, type OwnPrice, type Part,
 } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { DeclineDialog } from "./decline-dialog"
 import { suggestedPrice, toPrice } from "./material-picker"
 
 type Props = {
-  mode: Mode
+  /** The lists that can be changed here, by who they belong to. Leave it out when nothing can be. */
+  edit?: string[]
+  /** Shows the ways to decline, and lets something declined be changed. */
+  decline?: boolean
+  /** Someone's own list, which has its own rules on the server. */
+  own?: boolean
   lang: Lang
   items: Item[]
   materials: Material[]
@@ -28,18 +33,15 @@ type Props = {
   only?: "kept" | "declined"
   /** Group by person instead of by the kind of material. */
   people?: Child[]
-  /** Past terms can be looked at but not changed. */
-  readOnly?: boolean
 }
 
-/** One list for everyone. The father selects and declines; everyone else edits, but only the organizer can change something declined. */
-export function ItemList({ mode, lang, items, materials, prices, only, people, readOnly }: Props) {
+/** Every list in ListKit. What can be done with it depends on `edit` and `decline`. */
+export function ItemList({ edit = [], decline = false, own = false, lang, items, materials, prices, only, people }: Props) {
   const [picked, setPicked] = useState<string[]>([])
   const [editing, setEditing] = useState<Item | null>(null)
   const [declining, setDeclining] = useState<Item | null>(null)
   const [pending, run] = useRun()
   const byId = new Map(materials.map((m) => [m.id, m]))
-  const father = mode === "father" && !readOnly
   const parts = [...(only === "declined" ? [] : kept(items)), ...(only === "kept" ? [] : declinedOf(items))]
   // an item declined in part shows twice, so the selection needs to know which half was ticked
   const keyOf = (i: Part) => `${i.id}/${i.declined ? "no" : "yes"}`
@@ -71,7 +73,7 @@ export function ItemList({ mode, lang, items, materials, prices, only, people, r
           return (
             <section key={g.title}>
               <header className="flex min-h-11 items-center gap-3 border-b-2 border-foreground pb-1">
-                {father && <Checkbox aria-label={`Select all in ${g.title}`} checked={on === ids.length} indeterminate={on > 0 && on < ids.length} onCheckedChange={(v) => flip(ids, v)} />}
+                {decline && <Checkbox aria-label={`Select all in ${g.title}`} checked={on === ids.length} indeterminate={on > 0 && on < ids.length} onCheckedChange={(v) => flip(ids, v)} />}
                 <h3 className="flex-1 text-lg wide">{g.title}</h3>
                 <span className="font-bold">{money(totalOf(g.items))}</span>
               </header>
@@ -79,10 +81,10 @@ export function ItemList({ mode, lang, items, materials, prices, only, people, r
                 {g.items.map((i) => {
                   const m = byId.get(i.materialId)
                   if (!m) return null
-                  const name = nameOf(m, lang), locked = readOnly || mode === "father" || (mode !== "organizer" && i.no > 0)
+                  const name = nameOf(m, lang), changes = edit.includes(i.childId) && (decline || !i.no)
                   return (
                     <li key={keyOf(i)} className={cn("flex items-center gap-3 border-b py-2.5", sel.includes(keyOf(i)) && "bg-secondary")}>
-                      {father && <Checkbox aria-label={`Select ${name}`} checked={sel.includes(keyOf(i))} onCheckedChange={(v) => flip([keyOf(i)], v)} />}
+                      {decline && <Checkbox aria-label={`Select ${name}`} checked={sel.includes(keyOf(i))} onCheckedChange={(v) => flip([keyOf(i)], v)} />}
                       <div className="min-w-0 flex-1">
                         <p className={cn("leading-snug font-semibold", i.declined && "text-muted-foreground line-through decoration-destructive decoration-1")}>{name}</p>
                         <p className="text-sm text-muted-foreground">
@@ -91,15 +93,15 @@ export function ItemList({ mode, lang, items, materials, prices, only, people, r
                         </p>
                       </div>
                       <span className={cn("font-bold", i.declined && "text-muted-foreground line-through")}>{money(i.count * i.price)}</span>
-                      {father ? (
-                        i.declined ? (
-                          <Button size="sm" variant="outline" disabled={pending} onClick={() => mark([i], false)}><Undo2 aria-hidden /> Put back</Button>
-                        ) : (
-                          <Button size="sm" variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive hover:text-white" disabled={pending} onClick={() => (i.qty > 1 ? setDeclining(i) : mark([i], true))}>Decline</Button>
-                        )
+                      {/* with the pencil beside it, a phone only has room for the icon */}
+                      {decline && (i.declined ? (
+                        <Button size="sm" variant="outline" disabled={pending} onClick={() => mark([i], false)}><Undo2 aria-hidden /> <span className={cn(changes && "sr-only sm:not-sr-only")}>Put back</span></Button>
                       ) : (
-                        !locked && <IconButton label={`Edit ${name}`} onClick={() => setEditing(i)}><Pencil /></IconButton>
-                      )}
+                        <Button size="sm" variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive hover:text-white" disabled={pending} onClick={() => (i.qty > 1 ? setDeclining(i) : mark([i], true))}>
+                          {changes && <Ban className="sm:hidden" aria-hidden />}<span className={cn(changes && "sr-only sm:not-sr-only")}>Decline</span>
+                        </Button>
+                      ))}
+                      {changes && <IconButton label={`Edit ${name}`} className="-mr-2" onClick={() => setEditing(i)}><Pencil /></IconButton>}
                     </li>
                   )
                 })}
@@ -109,7 +111,7 @@ export function ItemList({ mode, lang, items, materials, prices, only, people, r
         })}
       </div>
 
-      {father && sel.length > 0 && (
+      {decline && sel.length > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-30 bg-foreground text-background lg:bottom-0 lg:left-60">
           <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 sm:px-8">
             <p className="flex-1 leading-tight" aria-live="polite">
@@ -135,7 +137,7 @@ export function ItemList({ mode, lang, items, materials, prices, only, people, r
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>
           {editing && byId.get(editing.materialId) && (
-            <EditForm key={editing.id} item={editing} material={byId.get(editing.materialId)!} lang={lang} mine={mode === "sibling"}
+            <EditForm key={editing.id} item={editing} material={byId.get(editing.materialId)!} lang={lang} mine={own}
               tip={suggestedPrice(prices, byId.get(editing.materialId)!, editing.childId)} close={() => setEditing(null)} />
           )}
         </DialogContent>

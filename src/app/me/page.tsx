@@ -28,10 +28,11 @@ export default async function Me({ searchParams }: PageProps<"/me">) {
   if (!me) redirect("/join")
   if (!canHaveList(me.role)) redirect(homeOf(me.role))
   const [lang, { terms, term }, { welcome }] = await Promise.all([getLang(), getTerms(), searchParams])
-  const { children: lists, items, materials, prices } = await getWorkspace(term?.id ?? null, me.id)
+  const { children: lists, items: every, materials, prices } = await getWorkspace(term?.id ?? null, me.id)
+  const items = every.filter((i) => i.childId === me.id), shared = every.filter((i) => i.childId !== me.id)
   const until = new Date(me.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Kigali" })
   const yes = kept(items), no = declinedOf(items)
-  const list = (only: "kept" | "declined") => <ItemList mode="sibling" lang={lang} only={only} items={items} materials={materials} prices={prices} readOnly={!canEdit(term)} />
+  const list = (only: "kept" | "declined") => <ItemList own edit={canEdit(term) ? [me.id] : []} lang={lang} only={only} items={items} materials={materials} prices={prices} />
   return (
     <div className="flex-1">
       <KeepFresh />
@@ -46,7 +47,7 @@ export default async function Me({ searchParams }: PageProps<"/me">) {
       </header>
       <main className="mx-auto grid max-w-3xl gap-6 px-4 pt-7 pb-20">
         <h1 className="text-3xl wide sm:text-4xl">Hello, {me.name}</h1>
-        <TermNotice terms={terms} term={term} role="sibling" />
+        <TermNotice terms={terms} term={term} />
         {term && !lists.some((c) => c.id === me.id) ? (
           <Nothing title={`You don’t have a list in ${term.name}`} text="Ask the organizer to add you, or look at another term at the top." />
         ) : term ? (
@@ -70,6 +71,13 @@ export default async function Me({ searchParams }: PageProps<"/me">) {
                 {no.length ? list("declined") : <Nothing title="Nothing declined" text="If something won’t be bought, you will see it here." />}
               </TabsContent>
             </Tabs>
+            {shared.length > 0 && (
+              <section className="notch bg-muted p-4 pb-7 sm:p-5 sm:pb-8">
+                <h2 className="text-2xl wide">For everyone</h2>
+                <p className="mt-1 mb-4 text-muted-foreground">Bought once for all of you, so you don’t need to add it. It isn’t in your total.</p>
+                <ItemList lang={lang} items={shared} materials={materials} prices={prices} />
+              </section>
+            )}
           </>
         ) : (
           <Nothing title="No term is open yet" text="Come back when the organizer opens the next term." />

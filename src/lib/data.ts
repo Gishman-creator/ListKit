@@ -2,7 +2,7 @@ import "server-only"
 import { cookies } from "next/headers"
 import { cache } from "react"
 import { all, db, type Row } from "./db"
-import { type Category, type Child, type Item, type Lang, type Material, type OwnPrice, type Person, type PersonRole, type Term } from "./types"
+import { type Category, type Child, type Item, type Lang, type Material, type OwnPrice, permissionsOf, type Person, type PersonRole, type Term } from "./types"
 
 const toItem = (r: Row): Item => ({
   id: String(r.id), childId: String(r.child_id), materialId: String(r.material_id),
@@ -31,7 +31,7 @@ export type Workspace = {
   prices: OwnPrice[]
 }
 
-/** Everything one term needs. With `onlyFor`, just that sibling's items, and nobody else's fees. */
+/** Everything one term needs. With `onlyFor`, just that sibling's list and the All list, and nobody else's fees. */
 export async function getWorkspace(termId: string | null, onlyFor?: string): Promise<Workspace> {
   const [children, materials, items, prices] = await db().batch(
     [
@@ -40,7 +40,7 @@ export async function getWorkspace(termId: string | null, onlyFor?: string): Pro
       "SELECT m.*, c.name price_by_name FROM materials m LEFT JOIN children c ON c.id = m.price_by ORDER BY m.created_at",
       {
         sql: `SELECT i.* FROM items i JOIN children c ON c.id = i.child_id AND ${inTerm("i.term_id")}
-              WHERE i.term_id = ? ${onlyFor ? "AND i.child_id = ?" : ""} ORDER BY i.created_at`,
+              WHERE i.term_id = ? ${onlyFor ? "AND (i.child_id = ? OR c.is_shared = 1)" : ""} ORDER BY i.created_at`,
         args: onlyFor ? [termId, onlyFor] : [termId],
       },
       {
@@ -54,7 +54,7 @@ export async function getWorkspace(termId: string | null, onlyFor?: string): Pro
   )
   return {
     children: (children.rows as unknown as Row[])
-      .filter((r) => !onlyFor || r.id === onlyFor)
+      .filter((r) => !onlyFor || r.id === onlyFor || r.is_shared)
       .map((r) => ({ id: String(r.id), name: String(r.name), shared: Boolean(r.is_shared), role: r.role as PersonRole })),
     materials: (materials.rows as unknown as Row[]).filter((r) => !r.removed_at || items.rows.some((i) => i.material_id === r.id)).map(toMaterial),
     items: (items.rows as unknown as Row[]).map(toItem),
@@ -71,8 +71,8 @@ export async function getPeople(termId: string | null): Promise<Person[]> {
   return (
     await all(
       `SELECT c.*, EXISTS (SELECT 1 FROM term_people p WHERE p.child_id = c.id AND p.term_id = ?) in_term FROM children c
-       WHERE c.removed_at IS NULL AND c.is_shared = 0 ORDER BY c.role NOT IN ('organizer', 'father'), c.role DESC, c.created_at`,
+       WHERE c.removed_at IS NULL AND c.is_shared = 0 ORDER BY c.role = 'sibling', c.role, c.created_at`,
       [termId]
     )
-  ).map((r) => ({ id: String(r.id), name: String(r.name), role: r.role as PersonRole, code: String(r.code ?? ""), email: String(r.email ?? ""), joined: Boolean(r.password_hash || r.google_id), inTerm: Boolean(r.in_term) }))
+  ).map((r) => ({ id: String(r.id), name: String(r.name), role: r.role as PersonRole, can: permissionsOf(r.role as PersonRole, String(r.permissions)), code: String(r.code ?? ""), email: String(r.email ?? ""), joined: Boolean(r.password_hash || r.google_id), inTerm: Boolean(r.in_term) }))
 }

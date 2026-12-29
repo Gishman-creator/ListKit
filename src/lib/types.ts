@@ -1,28 +1,46 @@
 /** The roles that look at the whole family. A sibling only has their own page, /me. */
-export const ROLES = ["organizer", "father", "viewer"] as const
+export const ROLES = ["organizer", "parent"] as const
 export type Role = (typeof ROLES)[number]
 export const PERSON_ROLES = ["sibling", ...ROLES] as const
 export type PersonRole = (typeof PERSON_ROLES)[number]
-export type Mode = PersonRole
 export const ROLE_INFO: Record<PersonRole, { label: string; about: string }> = {
   sibling: { label: "Sibling", about: "Fills in their own list" },
   organizer: { label: "Organizer", about: "Runs everything, and can have a list too" },
-  father: { label: "Father", about: "Sees every list and declines" },
-  viewer: { label: "Viewer", about: "Sees every list, and adds or removes materials" },
+  parent: { label: "Parent", about: "Sees the lists, and does what the organizer allows" },
+}
+/** What the organizer can allow a parent to do. The organizer can do all of it, and is the only one to manage people and terms. */
+export const PERMISSIONS = {
+  view: "See every list",
+  edit: "Edit siblings’ lists",
+  shared: "Edit the All list",
+  decline: "Decline materials",
+  lock: "Lock the lists",
+  materials: "Edit materials and prices",
+} as const
+export type Permission = keyof typeof PERMISSIONS
+export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as Permission[]
+/** What a parent starts with. */
+export const PARENT_START: Permission[] = ["view", "decline", "lock"]
+/** From how it is stored. Nothing works without seeing the lists. */
+export const permissionsOf = (role: PersonRole, stored: string): Permission[] => {
+  if (role === "organizer") return PERMISSION_KEYS
+  const has = role === "parent" ? stored.split(",") : []
+  return has.includes("view") ? PERMISSION_KEYS.filter((p) => has.includes(p)) : []
 }
 export const homeOf = (r: PersonRole) => (r === "sibling" ? "/me" : `/${r}`)
 /** Siblings, and the organizer if they want to, can have a list in a term. */
 export const canHaveList = (r: PersonRole) => r === "sibling" || r === "organizer"
-/** Who can change other people's lists. A viewer, like a sibling, can't touch what Father has declined. */
-export const editsLists = (r: PersonRole) => r === "organizer" || r === "viewer"
 export type Lang = "en" | "rw"
 
 /** Only the open term is current. Every other term can be looked at but not changed. */
 export type Term = { id: string; name: string; open: boolean; locked: boolean }
-/** Father locks the lists while he reviews. Declining still works then, but only for him. */
+/** While the lists are locked nobody can add, change or remove anything. Declining still works. */
 export const canEdit = (t: Term | null) => Boolean(t?.open && !t.locked)
+/** `shared` is the All list: things bought once for all the siblings. */
 export type Child = { id: string; name: string; shared: boolean; role: PersonRole }
-export type Person = { id: string; name: string; role: PersonRole; code: string; email: string; joined: boolean; inTerm: boolean }
+/** The lists someone may change now. */
+export const editable = (can: Permission[], lists: Child[], term: Term | null) => (canEdit(term) ? lists.filter((c) => can.includes(c.shared ? "shared" : "edit")) : [])
+export type Person = { id: string; name: string; role: PersonRole; can: Permission[]; code: string; email: string; joined: boolean; inTerm: boolean }
 export type Material = { id: string; rw: string; en: string; alias: string; category: Category; price: number; priceBy: string | null; removed: boolean }
 export type Item = {
   id: string

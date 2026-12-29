@@ -2,16 +2,18 @@
 
 # ListKit
 
-One school list for the whole family. The organizer opens a term, each sibling adds what they need with a price, and Father declines what won't be bought. Everything that isn't declined counts in the total.
+One school list for the whole family. The organizer opens a term, each sibling adds what they need with a price, and a parent declines what won't be bought. Everything that isn't declined counts in the total.
 
 It works on phones and computers, can be installed as an app, and shows material names in English or Kinyarwanda.
 
 ## What it does
 
 - **Lists by term.** Only the current term can be changed. Past terms stay for looking back, and a new one can start as a copy.
+- **The All list.** What all the siblings need, bought once and counted once, like the All column of a spreadsheet. Siblings see it below their own list.
+- **Parents with permissions.** The organizer chooses what each parent can do.
 - **Shared prices.** When one sibling prices something, the next one gets that price filled in and can change it. School fees stay private.
 - **Declining.** In full or in part (1 pair of shoes out of 2), one at a time, several together, or from the full table.
-- **Locking.** Father can lock every list while he reviews.
+- **Locking.** The organizer or a parent can lock every list during a review. Declining still works.
 - **Exports.** The full table as .xlsx, .xls, .ods, .csv, .png or .jpg. Each list as an image, after a preview.
 - **Signing in.** Six-character codes for siblings; Google or a password for everyone else, by invitation.
 
@@ -41,16 +43,20 @@ For Google, make a "Web application" OAuth client in Google Cloud Console. The a
 
 ## Who can do what
 
-| | Organizer | Father | Sibling | Viewer |
-|---|---|---|---|---|
-| Opens at | `/organizer` | `/father` | `/me` | `/viewer` |
-| Signs in with | Google or password | Google or password | Code, Google or password | Google or password |
-| Has a list | if they want one | no | yes | no |
-| Sees every list | yes | yes | only their own | yes |
-| Adds, edits and removes items | every list | no | their own, until declined | every list, except what's declined |
-| Declines | from the full table | yes | no | no |
-| Locks the lists | no | yes | no | no |
-| People, terms, materials and prices | yes | no | can add a missing material | can add a missing material |
+| | Organizer | Parent | Sibling |
+|---|---|---|---|
+| Opens at | `/organizer` | `/parent` | `/me` |
+| Signs in with | Google or password | Google or password | Code, Google or password |
+| Has a list | if they want one | no | yes |
+| Sees every list | yes | *See every list* | their own and the All list |
+| Adds, edits and removes items | every list | *Edit siblings’ lists* | their own, until declined |
+| Changes the All list | yes | *Edit the All list* | no |
+| Declines, and puts back | yes | *Decline materials* | no |
+| Locks the lists | yes | *Lock the lists* | no |
+| Changes materials and prices | yes | *Edit materials and prices* | can add a missing material |
+| Manages people, permissions and terms | yes | no | no |
+
+What is in *italics* is a permission. The organizer ticks or unticks each one for each parent on the People page, and it counts from the parent's next click. A new parent starts with seeing, declining and locking. Nothing works without *See every list*. Changing something that was declined also needs *Decline materials*.
 
 Every page and every action checks this on the server.
 

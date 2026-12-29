@@ -17,17 +17,17 @@ export default async function RoleLayout({ children, params }: LayoutProps<"/[ro
   const role = (await params).role as Role
   if (!ROLES.includes(role)) notFound()
   if (!isConfigured()) return <SetupNotice />
-  const me = await enter(role)
+  const me = await enter(role, null), sees = me.can.includes("view")
   const [lang, { terms, term }] = await Promise.all([getLang(), getTerms()])
-  const no = Number(
+  const no = sees ? Number(
     (await one(`SELECT count(*) n FROM items i JOIN children c ON c.id = i.child_id AND ${inTerm("i.term_id")} WHERE i.term_id = ? AND declined_qty > 0`, [term?.id ?? null]))?.n ?? 0
-  )
+  ) : 0
   return (
     <div className="flex-1 lg:pl-60">
       <KeepFresh />
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col gap-8 bg-primary p-4 text-white lg:flex">
         <Link href="/" className="flex items-baseline gap-2 px-2 pt-2"><Logo tone="light" /><Version className="text-white/80" /></Link>
-        <Nav role={role} declined={no} />
+        <Nav role={role} can={me.can} declined={no} />
         <div className="mt-auto grid gap-2">
           <Link href="/settings" className="flex h-11 items-center gap-3 rounded-lg px-3 font-semibold text-white/80 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-3 focus-visible:ring-highlight"><Settings className="size-5" aria-hidden /> Settings</Link>
           <form action={leave} className="flex items-center justify-between gap-2 rounded-lg bg-white/12 py-2 pr-2 pl-3">
@@ -40,7 +40,7 @@ export default async function RoleLayout({ children, params }: LayoutProps<"/[ro
       <header className="sticky top-0 z-20 border-b bg-background">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4 sm:px-8">
           <Link href="/" className="mr-1 lg:hidden" aria-label="ListKit"><Mark /></Link>
-          <TermSelect terms={terms} term={term} />
+          {sees && <TermSelect terms={terms} term={term} />}
           <div className="ml-auto flex items-center gap-2">
             <LangToggle lang={lang} />
             <div className="lg:hidden"><AccountMenu name={me.name} role={role} /></div>
@@ -48,8 +48,8 @@ export default async function RoleLayout({ children, params }: LayoutProps<"/[ro
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 pt-6 pb-44 sm:px-8 lg:pb-28">{children}</main>
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
-        <Nav role={role} bar declined={no} />
+      <div className={sees ? "fixed inset-x-0 bottom-0 z-20 border-t bg-background px-1 pb-[env(safe-area-inset-bottom)] lg:hidden" : "hidden"}>
+        <Nav role={role} can={me.can} bar declined={no} />
       </div>
     </div>
   )

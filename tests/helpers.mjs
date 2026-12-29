@@ -31,6 +31,7 @@ export async function startApp(port) {
     }
   }
   await db.executeMultiple(readFileSync(join(root, "scripts/schema.sql"), "utf8"))
+  // Papa and Mama start with the roles of an older version, so setup.mjs has to turn them into parents
   await db.batch([
     "INSERT INTO children (id, name, is_shared, created_at) VALUES ('all', 'All', 1, 1)",
     "INSERT INTO children (id, name, email, role, created_at) VALUES ('boss', 'Test Organizer', 'organizer@example.com', 'organizer', 2), ('dad', 'Papa', 'dad@example.com', 'father', 3), ('mum', 'Mama', 'mum@example.com', 'viewer', 4)",

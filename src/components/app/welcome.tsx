@@ -9,8 +9,7 @@ import { homeOf, type PersonRole } from "@/lib/types"
 const TEXT: Record<PersonRole, [string, string]> = {
   sibling: ["Add what you need for school, and check back to see what will be bought.", "Start my list"],
   organizer: ["Open a term, choose who is in it, and invite the family.", "Open the lists"],
-  father: ["Look through every list, and decline what won’t be bought. The total follows.", "See the lists"],
-  viewer: ["Look through every list, and add or remove what the children need.", "See the lists"],
+  parent: ["See what everyone needs this term, and what it costs.", "See the lists"],
 }
 
 export function Welcome({ name, role, until }: { name: string; role: PersonRole; until: string }) {

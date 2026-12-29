@@ -10,7 +10,7 @@ after(() => app?.stop())
 
 const manifest = JSON.parse(readFileSync(new URL("../.next/server/server-reference-manifest.json", import.meta.url), "utf8")).node
 const idOf = (name) => Object.entries(manifest).find(([, v]) => v.exportedName === name)?.[0]
-const PAGE = { boss: "/organizer/people", dad: "/father", mum: "/viewer", aline: "/me", eric: "/me", keza: "/me" }
+const PAGE = { boss: "/organizer/people", dad: "/parent", mum: "/parent", aline: "/me", eric: "/me", keza: "/me" }
 const tokens = {}
 const cookieFor = async (who) => (who ? `listkit-person=${(tokens[who] ??= await app.session(who))}` : "")
 /** Returns "ok", or why it was refused. */
@@ -33,10 +33,15 @@ const ACTIONS = {
   addItems: ["now", ["aline"], pick], updateItem: ["i3", 5, 5], removeItem: ["i3"], setDeclines: [[{ id: "i3", no: 1 }]], setLocked: ["now", true],
   updateMaterial: ["m11", { rw: "x", en: "x", category: "books", price: 1 }], removeMaterial: ["m11"], createMaterial: [{ rw: "", en: "Forged", category: "books", price: 1 }],
   addPerson: [{ name: "Evil", email: "evil@example.com", role: "organizer" }], updatePerson: ["aline", { name: "Aline", email: "evil@example.com", role: "organizer" }],
-  inviteLink: ["dad"], setInTerm: ["aline", false], replaceCode: ["eric"], removePerson: ["eric"],
+  inviteLink: ["dad"], setInTerm: ["aline", false], replaceCode: ["eric"], removePerson: ["eric"], setPermission: ["dad", "edit", true],
   createTerm: ["Forged", [], null], renameTerm: ["now", "Forged"], makeCurrent: ["old"], deleteTerm: ["old"],
 }
 const MAY = { dad: ["setDeclines", "setLocked"], mum: ["addItems", "updateItem", "removeItem", "createMaterial"], aline: ["createMaterial"], nobody: [] }
+
+test("an older database: father and viewer became parents who can do what they could before", async () => {
+  const rows = await app.q("SELECT id, role, permissions FROM children WHERE id IN ('dad', 'mum') ORDER BY id")
+  assert.deepEqual(rows.map((r) => [r.id, r.role, r.permissions]), [["dad", "parent", "view,decline,lock"], ["mum", "parent", "view,edit,shared"]])
+})
 
 for (const [who, allowed] of Object.entries(MAY))
   test(`${who} can't use actions meant for others`, async () => {
@@ -53,10 +58,50 @@ test("a sibling can't touch another sibling's list", async () => {
   assert.notEqual(await act("eric", "myUpdateItem", ["i5", 1, 1]), "ok", "changed something declined")
   assert.notEqual(await act("eric", "myRemoveItem", ["i5"]), "ok", "removed something declined")
   assert.notEqual(await act("aline", "myAddItems", ["old", pick]), "ok", "added to a past term")
-  assert.notEqual(await act("dad", "myAddItems", ["now", pick]), "ok", "Father added to a list")
+  assert.notEqual(await act("dad", "myAddItems", ["now", pick]), "ok", "a parent added to a list as if it were their own")
   assert.equal(await dump(), was)
 })
-test("a viewer can't change what Father declined", async () => {
+test("each permission allows its own actions and nothing else", async () => {
+  await app.q("INSERT INTO items VALUES ('i7', 'now', 'all', 'm05', 1, 100, 1, 0, 7)")
+  // each one is asked to do everything; what works must be exactly this
+  const tries = {
+    addToSibling: ["addItems", ["now", ["keza"], pick]], addToAll: ["addItems", ["now", ["all"], pick]], editSibling: ["updateItem", ["i3", 1, 200]], editAll: ["updateItem", ["i7", 1, 100]],
+    decline: ["setDeclines", [[{ id: "i3", no: 0 }]]], lock: ["setLocked", ["now", false]], price: ["updateMaterial", ["m60", { rw: "", en: "Sixty", category: "other", price: 5 }]], permission: ["setPermission", ["mum", "lock", true]],
+    invite: ["inviteLink", ["mum"]], term: ["renameTerm", ["now", "Forged"]],
+  }
+  const works = { "": [], view: [], edit: [], "view,edit": ["addToSibling", "editSibling"], "view,shared": ["addToAll", "editAll"], "view,decline": ["decline"], "view,lock": ["lock"], "view,materials": ["price"] }
+  for (const [stored, expected] of Object.entries(works)) {
+    await app.q("UPDATE children SET permissions = ? WHERE id = 'dad'", [stored])
+    const got = []
+    for (const [name, [action, args]] of Object.entries(tries)) if ((await act("dad", action, args)) === "ok") got.push(name)
+    assert.deepEqual(got, expected, `with “${stored}”`)
+  }
+  // both at once, but only one is allowed: the sibling's list must stay as it was
+  await app.q("DELETE FROM items WHERE material_id = 'm11'")
+  await app.q("UPDATE children SET permissions = 'view,shared' WHERE id = 'dad'")
+  assert.equal(await act("dad", "addItems", ["now", ["all", "keza"], pick]), "ok")
+  assert.deepEqual((await app.q("SELECT child_id FROM items WHERE material_id = 'm11'")).map((r) => r.child_id), ["all"])
+  await app.q("DELETE FROM items WHERE id = 'i7' OR material_id = 'm11'")
+  for (const p of ["admin", "__proto__", null, ["edit"]]) assert.notEqual(await act("boss", "setPermission", ["dad", p, true]), "ok", String(p))
+  assert.notEqual(await act("boss", "setPermission", ["aline", "edit", true]), "ok", "a sibling was given a permission")
+  await app.q("UPDATE children SET permissions = '' WHERE id = 'dad'")
+  for (const p of ["/parent", "/parent/table", "/parent/child/aline", "/parent/declined", "/parent/materials"]) {
+    const html = await (await get(p, "dad")).text()
+    assert.ok(!/Aline|Eric|Keza/.test(html), `${p} shows the lists to a parent who may not see them`)
+  }
+  await app.q("UPDATE children SET permissions = 'edit,lock' WHERE id = 'aline'")
+  assert.notEqual(await act("aline", "updateItem", ["i4", 1, 1]), "ok", "a sibling used a permission")
+  await app.q("UPDATE children SET permissions = '' WHERE id = 'aline'")
+  await app.q("UPDATE children SET permissions = 'view,decline,lock' WHERE id = 'dad'")
+})
+test("a sibling sees the All list but can't change it", async () => {
+  await app.q("INSERT INTO items VALUES ('i8', 'now', 'all', 'm05', 1, 4321, 1, 0, 8)")
+  assert.match(await (await get("/me", "aline")).text(), /4,321/)
+  assert.notEqual(await act("aline", "myUpdateItem", ["i8", 5, 5]), "ok")
+  assert.notEqual(await act("aline", "myRemoveItem", ["i8"]), "ok")
+  await app.q("DELETE FROM items WHERE id = 'i8'")
+})
+test("a parent who may only edit can't change what was declined", async () => {
   assert.notEqual(await act("mum", "updateItem", ["i5", 9, 9]), "ok")
   assert.notEqual(await act("mum", "removeItem", ["i5"]), "ok")
 })
@@ -65,11 +110,10 @@ test("nothing changes in a past term, even for the organizer", async () => {
   assert.notEqual(await act("boss", "removeItem", ["i6"]), "ok")
   assert.notEqual(await act("dad", "setDeclines", [[{ id: "i6", no: 1 }]]), "ok")
 })
-test("while locked only Father can decline, and nobody can edit", async () => {
+test("while locked, declining works but nobody can edit", async () => {
   assert.equal(await act("dad", "setLocked", ["now", true]), "ok")
   const was = await dump()
   assert.notEqual(await act("boss", "updateItem", ["i3", 9, 9]), "ok")
-  assert.notEqual(await act("boss", "setDeclines", [[{ id: "i3", no: 1 }]]), "ok")
   assert.notEqual(await act("mum", "addItems", ["now", ["aline"], pick]), "ok")
   assert.notEqual(await act("aline", "myAddItems", ["now", pick]), "ok")
   assert.notEqual(await act("aline", "myRemoveItem", ["i3"]), "ok")
@@ -90,7 +134,7 @@ test("bad numbers, wrong types and SQL in the input are refused", async () => {
 })
 test("the last organizer can't be removed or lose the role", async () => {
   assert.notEqual(await act("boss", "removePerson", ["boss"]), "ok")
-  assert.notEqual(await act("boss", "updatePerson", ["boss", { name: "B", email: "organizer@example.com", role: "viewer" }]), "ok")
+  assert.notEqual(await act("boss", "updatePerson", ["boss", { name: "B", email: "organizer@example.com", role: "parent" }]), "ok")
 })
 test("requests sent by another website are refused", async () => {
   const was = await dump()
@@ -104,9 +148,9 @@ test("text people type can't run as code", async () => {
 })
 
 test("pages send away anyone who shouldn't be there", async () => {
-  for (const p of ["/me", "/settings", "/organizer", "/organizer/people", "/father", "/viewer/table"]) assert.match((await get(p)).headers.get("location") ?? "", /\/join$/, p)
-  for (const p of ["/organizer", "/organizer/people", "/organizer/terms", "/organizer/materials", "/father", "/viewer/child/eric"]) assert.match((await get(p, "aline")).headers.get("location") ?? "", /\/me$/, p)
-  for (const [who, base] of [["dad", "/father"], ["mum", "/viewer"]]) for (const p of ["people", "materials", "terms"]) {
+  for (const p of ["/me", "/settings", "/organizer", "/organizer/people", "/parent", "/parent/table"]) assert.match((await get(p)).headers.get("location") ?? "", /\/join$/, p)
+  for (const p of ["/organizer", "/organizer/people", "/organizer/terms", "/organizer/materials", "/parent", "/parent/child/eric"]) assert.match((await get(p, "aline")).headers.get("location") ?? "", /\/me$/, p)
+  for (const [who, base] of ["dad", "mum"].map((w) => [w, "/parent"])) for (const p of ["people", "materials", "terms"]) {
     const r = await get(`${base}/${p}`, who), html = await r.text()
     assert.ok(r.status === 404 || !/AAABBB|Open term|New material/.test(html), `${who} saw ${p}`)
   }
@@ -114,7 +158,7 @@ test("pages send away anyone who shouldn't be there", async () => {
 test("nobody receives data they shouldn't have", async () => {
   const mine = await (await get("/me", "aline")).text()
   for (const secret of ["Eric", "CCCDDD", "EEEFFF", "@example.com", "Papa"]) assert.ok(!mine.includes(secret), `a sibling's page holds ${secret}`)
-  for (const [who, p] of [["dad", "/father"], ["mum", "/viewer/table"], ["mum", "/viewer/child/aline"]]) {
+  for (const [who, p] of [["dad", "/parent"], ["mum", "/parent/table"], ["mum", "/parent/child/aline"]]) {
     const html = await (await get(p, who)).text()
     for (const secret of ["AAABBB", "CCCDDD", "aline@", "organizer@example.com", "scrypt$"]) assert.ok(!html.includes(secret), `${p} holds ${secret}`)
   }
@@ -163,7 +207,7 @@ test("Google sign-in refuses strangers and tampering", async () => {
   assert.match(await google("/api/auth/google?link=1", boss, { cookie: await cookieFor("aline") }), /error=taken/)
   const link = await app.invite("mum")
   assert.match(await google(`/api/auth/google?invite=${link}`, { sub: "g-n", email: "nope@example.com" }), /error=other-email/)
-  assert.match(await google(`/api/auth/google?invite=${link}`, { sub: "g-mum", email: "mum@example.com" }), /\/viewer\?welcome/)
+  assert.match(await google(`/api/auth/google?invite=${link}`, { sub: "g-mum", email: "mum@example.com" }), /\/parent\?welcome/)
   assert.doesNotMatch(await google(`/api/auth/google?invite=${link}`, { sub: "g-mum", email: "mum@example.com" }), /welcome/, "the link worked twice")
 })
 

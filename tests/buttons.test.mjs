@@ -10,7 +10,7 @@ const sees = (page, text) => page.getByText(text).first().waitFor()
 
 const PAGES = {
   boss: ["/organizer", "/organizer/child/aline", "/organizer/declined", "/organizer/table", "/organizer/materials", "/organizer/people", "/organizer/terms", "/settings"],
-  dad: ["/father", "/father/child/aline", "/father/declined", "/father/table"], mum: ["/viewer", "/viewer/child/aline", "/viewer/declined", "/viewer/table"], aline: ["/me", "/settings"],
+  dad: ["/parent", "/parent/child/aline", "/parent/declined", "/parent/table"], mum: ["/parent", "/parent/child/aline", "/parent/declined", "/parent/table"], aline: ["/me", "/settings"],
 }
 const PARTS = 'button, a[href], [role="tab"], [role="combobox"], [role="checkbox"]'
 const OVER = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
@@ -50,7 +50,7 @@ async function pressAll(who, options) {
   console.log(`# ${who ?? "nobody"}, ${options ? "phone" : "computer"}: ${pressed} controls pressed`)
 }
 const PHONE = { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }
-const jobs = [["boss"], ["boss", PHONE], ["dad"], ["dad", PHONE], ["mum"], ["aline"], ["aline", PHONE], [null], [null, PHONE]]
+const jobs = [["boss"], ["boss", PHONE], ["dad"], ["dad", PHONE], ["mum"], ["mum", PHONE], ["aline"], ["aline", PHONE], [null], [null, PHONE]]
 test("every button on every page works", { concurrency: 2 }, async (t) => {
   // two at a time, so an ordinary computer keeps up
   const worker = async () => { for (let job; (job = jobs.shift()); ) await t.test(`${job[0] ?? "signed out"}, ${job[1] ? "phone" : "computer"}`, () => pressAll(...job)) }

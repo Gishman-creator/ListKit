@@ -4,34 +4,36 @@ import { notFound, redirect } from "next/navigation"
 import { cache } from "react"
 import { appUrl, hash, newToken } from "./auth"
 import { one, run } from "./db"
-import { homeOf, ROLES, type PersonRole, type Role } from "./types"
+import { homeOf, permissionsOf, ROLES, type Permission, type PersonRole, type Role } from "./types"
 
 const COOKIE = "listkit-person"
 const MONTH = 30 * 24 * 60 * 60 // seconds
 
-export type SignedIn = { id: string; name: string; role: PersonRole; expiresAt: number }
+export type SignedIn = { id: string; name: string; role: PersonRole; can: Permission[]; expiresAt: number }
 
 /** The person on this device, or null. Only the hash of the cookie is stored in the database. */
 export const getPerson = cache(async (): Promise<SignedIn | null> => {
   const token = (await cookies()).get(COOKIE)?.value
   if (!token) return null
   const row = await one(
-    `SELECT c.id, c.name, c.role, s.expires_at FROM sessions s JOIN children c ON c.id = s.child_id
+    `SELECT c.id, c.name, c.role, c.permissions, s.expires_at FROM sessions s JOIN children c ON c.id = s.child_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND c.removed_at IS NULL AND c.is_shared = 0`,
     [hash(token), Date.now()]
   )
-  return row ? { id: String(row.id), name: String(row.name), role: row.role as PersonRole, expiresAt: Number(row.expires_at) } : null
+  return row ? { id: String(row.id), name: String(row.name), role: row.role as PersonRole, can: permissionsOf(row.role as PersonRole, String(row.permissions)), expiresAt: Number(row.expires_at) } : null
 })
 
 /**
  * Lets someone into the pages of one role, or sends them where they belong. Every page calls this itself:
  * a layout is not run again on every navigation, so a check only there would not protect the page's data.
+ * `need` is null only where someone who may not see the lists is told so.
  */
-export async function enter(role: string) {
+export async function enter(role: string, need: Permission | null = "view") {
   if (!ROLES.includes(role as Role)) notFound()
   const me = await getPerson()
   if (!me) redirect("/join")
   if (me.role !== role) redirect(homeOf(me.role))
+  if (need && !me.can.includes(need)) redirect(homeOf(me.role))
   return me
 }
 
