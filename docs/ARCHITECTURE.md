@@ -26,7 +26,7 @@ Pages are React Server Components that read the database directly. Everything th
 - `children`: everyone who uses ListKit, with their role. `permissions` holds what a parent may do, such as `view,decline,lock`. One row is the All list (`is_shared`): it is in every term and nobody signs in as it.
 - `term_people`: who has a list in which term.
 - `materials`: what can be added, in both languages, each with one recommended price.
-- `items`: one material on one person's list in one term. `price` is for one piece, and `declined_qty` says how many of `qty` won't be bought.
+- `items`: one material on one person's list in one term. `price` is for one piece, and `declined_qty` says how many of `qty` won't be bought. `price_was` and `price_by` are set when someone other than the sibling changes the price, and emptied when it goes back.
 - `invites`, `sessions`, `join_attempts`: signing in. See [Security](SECURITY.md).
 
 ## Rules worth knowing

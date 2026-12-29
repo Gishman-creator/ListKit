@@ -1,9 +1,10 @@
 # Version history
 
-Current version: **v1.1.1**. Made by `npm run version:next` from `docs/changes.txt`; don't edit it by hand. The rules are in `scripts/version.mjs`.
+Current version: **v1.2.0**. Made by `npm run version:next` from `docs/changes.txt`; don't edit it by hand. The rules are in `scripts/version.mjs`.
 
 | Version | Kind | Date | Change |
 |---|---|---|---|
+| v1.2.0 | feature | 2026-12-29 | feat: decline a price and type a new one, from the table or a list, and show who changed it |
 | v1.1.1 | fix/other | 2026-12-29 | fix: the table’s Material header stays under the top bar when scrolling |
 | v1.1.0 | feature | 2026-12-29 | feat: the All list on the overview, one Parent role instead of Father and Viewer, and permissions the organizer grants or takes back |
 | v1.0.1 | fix/other | 2026-12-29 | fix: the landing page says parent instead of father |

@@ -40,7 +40,7 @@ export async function startApp(port) {
     "INSERT INTO term_people SELECT t.id, c.id FROM terms t, children c WHERE c.role = 'sibling' AND c.is_shared = 0",
   ], "write")
   execFileSync(process.execPath, ["scripts/setup.mjs"], { cwd: root, env, stdio: "pipe" })
-  const item = (id, term, child, material, qty, price, no = 0) => q("INSERT INTO items VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)", [id, term, child, material, qty, price, no, Number(id.slice(1))])
+  const item = (id, term, child, material, qty, price, no = 0) => q("INSERT INTO items (id, term_id, child_id, material_id, qty, price, priced_at, declined_qty, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)", [id, term, child, material, qty, price, no, Number(id.slice(1))])
   await item("i1", "now", "aline", "m01", 1, 100000)
   await item("i2", "now", "aline", "m27", 2, 20000)
   await item("i3", "now", "aline", "m12", 1, 200)

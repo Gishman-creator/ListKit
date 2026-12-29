@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS items (
   priced_at INTEGER NOT NULL,
   declined_qty INTEGER NOT NULL DEFAULT 0, -- how many of qty won't be bought
   created_at INTEGER NOT NULL,
+  price_was INTEGER,                      -- the price before someone else changed it, NULL when nobody did
+  price_by TEXT,                          -- who changed it
   UNIQUE (term_id, child_id, material_id)
 );
 CREATE INDEX IF NOT EXISTS items_by_material ON items (material_id, priced_at DESC);

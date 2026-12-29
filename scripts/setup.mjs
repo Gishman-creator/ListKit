@@ -71,6 +71,10 @@ if (!(await has("children", "permissions"))) {
   await db.execute("ALTER TABLE children ADD COLUMN permissions TEXT NOT NULL DEFAULT ''")
   console.log("Parents can now have permissions.")
 }
+if (!(await has("items", "price_was"))) {
+  await db.batch(["ALTER TABLE items ADD COLUMN price_was INTEGER", "ALTER TABLE items ADD COLUMN price_by TEXT"], "write")
+  console.log("A price can now be declined, and shows who changed it.")
+}
 await db.batch([
   "CREATE UNIQUE INDEX IF NOT EXISTS children_email ON children (email)",
   "CREATE UNIQUE INDEX IF NOT EXISTS children_google ON children (google_id)",

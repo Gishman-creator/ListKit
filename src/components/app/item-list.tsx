@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils"
 import { DeclineDialog } from "./decline-dialog"
 import { suggestedPrice, toPrice } from "./material-picker"
+import { PriceNote } from "./price-note"
 
 type Props = {
   /** The lists that can be changed here, by who they belong to. Leave it out when nothing can be. */
@@ -55,7 +56,7 @@ export function ItemList({ edit = [], decline = false, own = false, lang, items,
   ).filter((g) => g.items.length)
 
   const save = (changes: Decline[], did: string) => {
-    const before = changes.map((c) => ({ id: c.id, no: items.find((i) => i.id === c.id)?.no ?? 0 }))
+    const before = changes.map((c) => { const i = items.find((x) => x.id === c.id); return { id: c.id, no: i?.no ?? 0, ...(c.price === undefined ? {} : { price: i?.price ?? 0 }) } })
     run(() => setDeclines(changes), () => {
       setPicked([])
       toast(`${plural(changes.length, "material")} ${did}`, { action: { label: "Undo", onClick: () => run(() => setDeclines(before)) } })
@@ -85,13 +86,14 @@ export function ItemList({ edit = [], decline = false, own = false, lang, items,
                   return (
                     <li key={keyOf(i)} className={cn("flex items-center gap-3 border-b py-2.5", sel.includes(keyOf(i)) && "bg-secondary")}>
                       {decline && <Checkbox aria-label={`Select ${name}`} checked={sel.includes(keyOf(i))} onCheckedChange={(v) => flip([keyOf(i)], v)} />}
-                      <div className="min-w-0 flex-1">
+                      <Row className="min-w-0 flex-1" name={name} onPress={decline ? () => setDeclining(i) : undefined}>
                         <p className={cn("leading-snug font-semibold", i.declined && "text-muted-foreground line-through decoration-destructive decoration-1")}>{name}</p>
                         <p className="text-sm text-muted-foreground">
                           {i.price ? `${i.count < i.qty ? `${i.count} of ${i.qty}` : i.count} × ${money(i.price)}` : <span className="font-semibold text-destructive">{i.count} needed, no price yet</span>}
                           <span className="hidden sm:inline">{otherNameOf(m, lang) && `, ${otherNameOf(m, lang)}`}</span>
                         </p>
-                      </div>
+                        <PriceNote item={i} />
+                      </Row>
                       <span className={cn("font-bold", i.declined && "text-muted-foreground line-through")}>{money(i.count * i.price)}</span>
                       {/* with the pencil beside it, a phone only has room for the icon */}
                       {decline && (i.declined ? (
@@ -130,7 +132,7 @@ export function ItemList({ edit = [], decline = false, own = false, lang, items,
       )}
 
       {declining && byId.get(declining.materialId) && (
-        <DeclineDialog key={declining.id} title={nameOf(byId.get(declining.materialId)!, lang)} rows={[{ item: declining, name: "Declined" }]}
+        <DeclineDialog key={declining.id} title={nameOf(byId.get(declining.materialId)!, lang)} rows={[{ item: declining, name: "Asked for" }]}
           onClose={() => setDeclining(null)} onSave={(c) => save(c, "changed")} />
       )}
 
@@ -144,6 +146,14 @@ export function ItemList({ edit = [], decline = false, own = false, lang, items,
       </Dialog>
     </>
   )
+}
+
+/** The name and price of an item. For someone who may decline, pressing it opens the ways to. */
+function Row({ name, onPress, className, children }: { name: string; onPress?: () => void; className: string; children: React.ReactNode }) {
+  return onPress ? (
+    <div role="button" tabIndex={0} aria-label={`Review ${name}`} className={cn(className, "cursor-pointer rounded-md outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring")} onClick={onPress}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPress() } }}>{children}</div>
+  ) : <div className={className}>{children}</div>
 }
 
 function EditForm({ item, material, lang, mine, tip, close }: { item: Item; material: Material; lang: Lang; mine: boolean; tip: ReturnType<typeof suggestedPrice>; close: () => void }) {

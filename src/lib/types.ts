@@ -51,12 +51,15 @@ export type Item = {
   /** How many of those are declined, from 0 to all of them. */
   no: number
   price: number
+  /** The price before someone else changed it, and who that was. */
+  changed: { was: number; by: string } | null
 }
 /** The part of an item that will be bought, or the part that was declined. */
 export type Part = Item & { count: number; declined: boolean }
 /** What a child paid for a fee before. Everything else has one recommended price, on the material. */
 export type OwnPrice = { materialId: string; childId: string; price: number }
-export type Decline = { id: string; no: number }
+/** `no` is how many pieces are declined. `price` is there when the price is declined too: it is the new one. */
+export type Decline = { id: string; no: number; price?: number }
 export type Pick = { materialId: string; qty: number; price: number }
 export type Result = { ok: true } | { ok: false; error: string }
 

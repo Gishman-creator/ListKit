@@ -131,8 +131,16 @@ export async function addItems(termId: string, childIds: string[], picks: Pick[]
   return insertPicks(String(termId), wanted.filter((id) => real.has(id)), picks)
 }
 
+/**
+ * Remembers the first price and who changed it, when that isn't the person whose list it is. Going back to the first price
+ * forgets it. Filling in a price that was missing is not a change. `to` and `me` are the numbers of the SQL arguments.
+ */
+const markPrice = (to: number, me: number) => {
+  const set = (was: string, by: string) => `CASE WHEN price = ?${to} THEN ${was} WHEN price_was = ?${to} THEN NULL WHEN price_was IS NULL AND (child_id = ?${me} OR price = 0) THEN NULL ELSE ${by} END`
+  return `price_was = ${set("price_was", "coalesce(price_was, price)")}, price_by = ${set("price_by", `?${me}`)}`
+}
 // Something declined in full stays declined in full when its quantity changes.
-const UPDATE = `UPDATE items SET qty = ?1, declined_qty = CASE WHEN declined_qty = qty THEN ?1 ELSE min(declined_qty, ?1) END, priced_at = CASE WHEN price <> ?2 THEN ?3 ELSE priced_at END, price = ?2
+const UPDATE = `UPDATE items SET qty = ?1, declined_qty = CASE WHEN declined_qty = qty THEN ?1 ELSE min(declined_qty, ?1) END, priced_at = CASE WHEN price <> ?2 THEN ?3 ELSE priced_at END, ${markPrice(2, 5)}, price = ?2
   WHERE id = ?4 AND term_id IN (${EDITABLE})`
 const MINE = ` AND child_id = ?5 AND declined_qty = 0`
 /** Only lists they may change, and only someone who may decline can change something that was declined. */
@@ -155,7 +163,7 @@ export async function updateItem(id: string, qty: number, price: number): Promis
   const denied = await may("edit", "shared")
   if (denied) return denied
   if (okQty(qty) === null || okPrice(price) === null) return fail("Check the quantity and price.")
-  return (await run(UPDATE + (await ALLOWED()), [qty, price, Date.now(), String(id)])) ? done() : fail("This can’t be changed. It was removed, the lists are locked, or the term is over.")
+  return (await run(UPDATE + (await ALLOWED()), [qty, price, Date.now(), String(id), (await getPerson())!.id])) ? done() : fail("This can’t be changed. It was removed, the lists are locked, or the term is over.")
 }
 export async function myRemoveItem(id: string): Promise<Result> {
   const me = await mySelf()
@@ -173,17 +181,20 @@ export async function removeItem(id: string): Promise<Result> {
   return n ? done() : fail(LOCKED)
 }
 
-/** Declining is the one thing that changes what counts. `no` is how many pieces are declined: 0 puts it all back. */
+/** `no` is how many pieces are declined: 0 puts it all back. With a `price`, the price is declined too, and that is the new one. */
 export async function setDeclines(changes: Decline[]): Promise<Result> {
   const denied = await may("decline")
   if (denied) return denied
-  const list = (Array.isArray(changes) ? changes : []).slice(0, 500).map((c) => ({ id: String(c?.id), no: whole(c?.no, 0, 9_999) }))
+  const list = (Array.isArray(changes) ? changes : []).slice(0, 500).map((c) => ({ id: String(c?.id), no: whole(c?.no, 0, 9_999), price: c?.price === undefined ? undefined : okPrice(c.price) }))
   if (!list.length || list.some((c) => c.no === null)) return fail("Select at least one material.")
+  if (list.some((c) => c.price === null)) return fail("Check the price.")
+  const me = (await getPerson())!.id, now = Date.now()
   const results = await db().batch(
     list.map((c) => ({
       // works while the lists are locked too: that is what locking them is for
-      sql: "UPDATE items SET declined_qty = min(qty, ?) WHERE id = ? AND term_id IN (SELECT id FROM terms WHERE is_open = 1)",
-      args: [c.no, c.id],
+      sql: `UPDATE items SET declined_qty = min(qty, ?1)${c.price == null ? "" : `, priced_at = CASE WHEN price <> ?3 THEN ?4 ELSE priced_at END, ${markPrice(3, 5)}, price = ?3`}
+            WHERE id = ?2 AND term_id IN (SELECT id FROM terms WHERE is_open = 1)`,
+      args: c.price == null ? [c.no, c.id] : [c.no, c.id, c.price, now, me],
     })),
     "write"
   )

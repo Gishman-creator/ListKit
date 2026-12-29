@@ -11,13 +11,14 @@ import { declinedOf, kept, money, nameOf, totalOf, type Child, type Decline, typ
 import { cn } from "@/lib/utils"
 import { DeclineDialog } from "./decline-dialog"
 import { ExportMenu } from "./export-menu"
+import { PriceNote } from "./price-note"
 import { GHOST, TotalPanel } from "./total-panel"
 
 type Props = { lang: Lang; label: string; term: string; children?: React.ReactNode; people: Child[]; materials: Material[]; items: Item[]; canDecline: boolean }
 
 export function FamilyTable({ lang, label, term, children, people, materials, items: saved, canDecline }: Props) {
   // Totals move the moment something is declined, and go back by themselves if saving fails.
-  const [items, show] = useOptimistic(saved, (now, changes: Decline[]) => now.map((i) => ({ ...i, no: changes.find((c) => c.id === i.id)?.no ?? i.no })))
+  const [items, show] = useOptimistic(saved, (now, changes: Decline[]) => now.map((i) => ({ ...i, no: changes.find((c) => c.id === i.id)?.no ?? i.no, price: changes.find((c) => c.id === i.id)?.price ?? i.price })))
   const [open, setOpen] = useState<{ title: string; ids: string[]; byChild: boolean } | null>(null)
   const [, run] = useRun()
   const child = new Map(people.map((c) => [c.id, c.name])), material = new Map(materials.map((m) => [m.id, nameOf(m, lang)]))
@@ -26,20 +27,17 @@ export function FamilyTable({ lang, label, term, children, people, materials, it
   const no = declinedOf(items), buy = kept(items)
 
   const save = (changes: Decline[]) => {
-    const before = changes.map((c) => ({ id: c.id, no: items.find((i) => i.id === c.id)?.no ?? 0 }))
+    const before = changes.map((c) => { const i = items.find((x) => x.id === c.id); return { id: c.id, no: i?.no ?? 0, ...(c.price === undefined ? {} : { price: i?.price ?? 0 }) } })
     const first = items.find((i) => i.id === changes[0]?.id)
     if (!first) return
-    const did = changes.every((c, n) => c.no < before[n].no) ? "put back" : changes.every((c, n) => c.no > before[n].no) ? "declined" : "changed"
+    const did = changes.some((c) => c.price !== undefined) ? "price changed" : changes.every((c, n) => c.no < before[n].no) ? "put back" : changes.every((c, n) => c.no > before[n].no) ? "declined" : "changed"
     run(() => { show(changes); return setDeclines(changes) }, () => {
       toast(`${material.get(first.materialId)}${changes.length === 1 ? ` for ${child.get(first.childId)}` : ""}: ${did}`, {
         action: { label: "Undo", onClick: () => run(() => { show(before); return setDeclines(before) }) },
       })
     })
   }
-  const press = (i: Item) => {
-    if (i.qty === 1) return save([{ id: i.id, no: i.no ? 0 : 1 }])
-    setOpen({ title: `${material.get(i.materialId)}, ${child.get(i.childId)}`, ids: [i.id], byChild: true })
-  }
+  const press = (i: Item) => setOpen({ title: `${material.get(i.materialId)}, ${child.get(i.childId)}`, ids: [i.id], byChild: true })
 
   const bought = rows.filter((m) => buy.some((i) => i.materialId === m.id))
   /** The same layout as the family's old spreadsheet. Totals are formulas, so they keep up if a number is edited. */
@@ -101,7 +99,7 @@ export function FamilyTable({ lang, label, term, children, people, materials, it
         <div>
           <h1 className="text-3xl wide">Full table</h1>
           <p className="mt-1 max-w-prose text-muted-foreground">
-            {canDecline ? "Tap an amount to decline it, or a material to decline it for several people." : "Crossed-out amounts are declined and not counted."}
+            {canDecline ? "Tap an amount to decline it or its price, or a material to do it for several people." : "Crossed-out amounts are declined and not counted."}{items.some((i) => i.changed) && " Yellow shows a price somebody changed."}
           </p>
         </div>
         <ExportMenu file={`Full table, ${term}`} sheets={sheets} picture={picture} copy={copy} />
@@ -135,13 +133,14 @@ export function FamilyTable({ lang, label, term, children, people, materials, it
                         <span className="block text-sm text-muted-foreground">
                           {left && i.no ? <>× {left} <span className="font-semibold text-destructive">{i.no} declined</span></> : `× ${i.qty}`}
                         </span>
+                        {i.changed && <span className="mt-0.5 inline-block rounded bg-highlight px-1.5 text-sm" title={`Price changed by ${i.changed.by}`}>was <s>{money((left || i.qty) * i.changed.was)}</s></span>}
                       </>
                     )
                     return (
                       <TableCell key={c.id} className="p-1 text-right">
                         {canDecline ? (
                           <button type="button" className={cn(tap, "min-h-12 w-full min-w-16 px-2 py-1 text-right")} onClick={() => press(i)}
-                            aria-label={`${nameOf(m, lang)}, ${c.name}: ${left} of ${i.qty} to buy, ${money(left * i.price)}. ${i.qty > 1 ? "Choose how many to decline" : i.no ? "Put back" : "Decline"}`}>{body}</button>
+                            aria-label={`${nameOf(m, lang)}, ${c.name}: ${left} of ${i.qty} to buy, ${money(left * i.price)}.${i.changed ? ` Price changed by ${i.changed.by}, was ${money(i.changed.was)}.` : ""} Decline or put back`}>{body}</button>
                         ) : <div className="px-2 py-1">{body}</div>}
                       </TableCell>
                     )
@@ -179,6 +178,7 @@ export function FamilyTable({ lang, label, term, children, people, materials, it
                         <div className="min-w-0 flex-1">
                           <p className="leading-snug font-semibold">{material.get(i.materialId)}</p>
                           <p className="text-sm text-muted-foreground">{i.count < i.qty ? `${i.count} of ${i.qty}` : i.count} × {money(i.price)}</p>
+                          <PriceNote item={i} />
                         </div>
                         <span className="font-bold">{money(i.count * i.price)}</span>
                         {canDecline && <Button size="sm" variant="outline" onClick={() => save([{ id: i.id, no: 0 }])}><Undo2 aria-hidden /> Put back</Button>}
@@ -194,7 +194,7 @@ export function FamilyTable({ lang, label, term, children, people, materials, it
 
       {open && (
         <DeclineDialog key={open.ids.join()} title={open.title} onClose={() => setOpen(null)} onSave={save}
-          rows={people.flatMap((c) => items.filter((i) => i.childId === c.id && open.ids.includes(i.id))).map((item) => ({ item, name: open.byChild ? "Declined" : child.get(item.childId) ?? "" }))} />
+          rows={people.flatMap((c) => items.filter((i) => i.childId === c.id && open.ids.includes(i.id))).map((item) => ({ item, name: open.byChild ? child.get(item.childId) ?? "" : child.get(item.childId) ?? "" }))} />
       )}
     </div>
   )

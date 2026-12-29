@@ -7,6 +7,7 @@ import { type Category, type Child, type Item, type Lang, type Material, type Ow
 const toItem = (r: Row): Item => ({
   id: String(r.id), childId: String(r.child_id), materialId: String(r.material_id),
   qty: Number(r.qty), price: Number(r.price), no: Number(r.declined_qty),
+  changed: r.price_was === null ? null : { was: Number(r.price_was), by: String(r.price_by_name ?? "someone") },
 })
 const toMaterial = (r: Row): Material => ({
   id: String(r.id), rw: String(r.name_rw), en: String(r.name_en), alias: String(r.alias), category: r.category as Category,
@@ -39,7 +40,7 @@ export async function getWorkspace(termId: string | null, onlyFor?: string): Pro
       // removed materials stay readable on lists that already use them
       "SELECT m.*, c.name price_by_name FROM materials m LEFT JOIN children c ON c.id = m.price_by ORDER BY m.created_at",
       {
-        sql: `SELECT i.* FROM items i JOIN children c ON c.id = i.child_id AND ${inTerm("i.term_id")}
+        sql: `SELECT i.*, b.name price_by_name FROM items i JOIN children c ON c.id = i.child_id AND ${inTerm("i.term_id")} LEFT JOIN children b ON b.id = i.price_by
               WHERE i.term_id = ? ${onlyFor ? "AND (i.child_id = ? OR c.is_shared = 1)" : ""} ORDER BY i.created_at`,
         args: onlyFor ? [termId, onlyFor] : [termId],
       },

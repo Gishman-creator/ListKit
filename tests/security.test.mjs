@@ -62,7 +62,7 @@ test("a sibling can't touch another sibling's list", async () => {
   assert.equal(await dump(), was)
 })
 test("each permission allows its own actions and nothing else", async () => {
-  await app.q("INSERT INTO items VALUES ('i7', 'now', 'all', 'm05', 1, 100, 1, 0, 7)")
+  await app.q("INSERT INTO items (id, term_id, child_id, material_id, qty, price, priced_at, declined_qty, created_at) VALUES ('i7', 'now', 'all', 'm05', 1, 100, 1, 0, 7)")
   // each one is asked to do everything; what works must be exactly this
   const tries = {
     addToSibling: ["addItems", ["now", ["keza"], pick]], addToAll: ["addItems", ["now", ["all"], pick]], editSibling: ["updateItem", ["i3", 1, 200]], editAll: ["updateItem", ["i7", 1, 100]],
@@ -94,8 +94,32 @@ test("each permission allows its own actions and nothing else", async () => {
   await app.q("UPDATE children SET permissions = '' WHERE id = 'aline'")
   await app.q("UPDATE children SET permissions = 'view,decline,lock' WHERE id = 'dad'")
 })
+test("changed prices: who may, bad numbers, and what is remembered", async () => {
+  const now = async () => { const r = (await app.q("SELECT price, price_was, price_by, declined_qty FROM items WHERE id = 'i3'"))[0]; return [r.price, r.price_was, r.price_by, r.declined_qty] }
+  const set = (who, price) => act(who, "setDeclines", [[{ id: "i3", no: 0, price }]])
+  assert.deepEqual(await now(), [200, null, null, 0])
+  for (const who of ["mum", "aline", null]) assert.notEqual(await set(who, 100), "ok", `${who} declined a price`)
+  for (const bad of [-1, 1.5, 1e12, "5", null, {}]) assert.notEqual(await set("dad", bad), "ok", String(bad))
+  assert.deepEqual(await now(), [200, null, null, 0])
+  assert.equal(await act("dad", "setLocked", ["now", true]), "ok")
+  assert.equal(await set("dad", 150), "ok", "it should work while locked, like declining")
+  assert.equal(await act("dad", "setLocked", ["now", false]), "ok")
+  assert.deepEqual(await now(), [150, 200, "dad", 0])
+  assert.equal(await set("boss", 120), "ok")
+  assert.deepEqual(await now(), [120, 200, "boss", 0], "the first price is what counts")
+  assert.equal(await act("aline", "myUpdateItem", ["i3", 1, 130]), "ok")
+  assert.deepEqual(await now(), [130, 200, "aline", 0], "a sibling hid that the price was changed")
+  assert.equal(await set("dad", 200), "ok")
+  assert.deepEqual(await now(), [200, null, null, 0])
+  assert.equal(await act("aline", "myUpdateItem", ["i3", 1, 210]), "ok")
+  assert.deepEqual(await now(), [210, null, null, 0], "their own change was marked")
+  assert.equal(await act("aline", "myUpdateItem", ["i3", 1, 0]), "ok")
+  assert.equal(await act("mum", "updateItem", ["i3", 1, 200]), "ok")
+  assert.deepEqual(await now(), [200, null, null, 0], "a missing price that was filled in was marked")
+  assert.notEqual(await act("dad", "setDeclines", [[{ id: "i6", no: 0, price: 1 }]]), "ok", "changed a past term")
+})
 test("a sibling sees the All list but can't change it", async () => {
-  await app.q("INSERT INTO items VALUES ('i8', 'now', 'all', 'm05', 1, 4321, 1, 0, 8)")
+  await app.q("INSERT INTO items (id, term_id, child_id, material_id, qty, price, priced_at, declined_qty, created_at) VALUES ('i8', 'now', 'all', 'm05', 1, 4321, 1, 0, 8)")
   assert.match(await (await get("/me", "aline")).text(), /4,321/)
   assert.notEqual(await act("aline", "myUpdateItem", ["i8", 5, 5]), "ok")
   assert.notEqual(await act("aline", "myRemoveItem", ["i8"]), "ok")
